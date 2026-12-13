@@ -32,4 +32,6 @@ Optional tools and models must be installed separately. No model weights are bun
 
 See [quick start](docs/quickstart.md), [ComfyUI](docs/comfyui.md), [rendering](docs/rendering.md) and [contributing](CONTRIBUTING.md).
 
-License status: no project-wide license has been applied yet.
+## License
+
+Nova Video source code is licensed under the [MIT License](LICENSE). Third-party tools, dependencies and model weights retain their respective licenses.
