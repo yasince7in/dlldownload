@@ -7,7 +7,7 @@ from semantic_quality import evaluate_semantics
 from repair import repair_scene
 
 def produce_scene(render_clip, dialogue, voice_model, reference, lip_engine,
-                  quality_engine, thresholds, output, attempts=3, speech_check=None):
+                  quality_engine, thresholds, output, attempts=3, speech_check=None, face_check=None, voice_check=None):
     """render_clip(attempt, path) must generate a fresh video at path."""
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -21,6 +21,12 @@ def produce_scene(render_clip, dialogue, voice_model, reference, lip_engine,
             synchronize(raw, audio, candidate, lip_engine)
         def check(candidate):
             report = evaluate_semantics(candidate, reference, audio, quality_engine, thresholds)
+            if face_check:
+                report["face"] = face_check(candidate, reference)
+                report["identity_verified"] = report.get("identity_verified") is True and report["face"].get("identity_verified") is True
+            if voice_check:
+                report["speaker"] = voice_check(candidate, audio)
+                report["voice_verified"] = report.get("voice_verified") is True and report["speaker"].get("voice_verified") is True
             if speech_check:
                 final_speech = speech_check(candidate, dialogue)
                 report["dialogue"] = final_speech
