@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 from nova import plan
+from hardware import inspect_hardware
 from local_setup import readiness
 from comfy_adapter import submit
 from job_status import status
@@ -26,9 +27,17 @@ class Handler(BaseHTTPRequestHandler):
     def json_reply(self, status, obj):
         self.reply(status, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
 
+    def valid_host(self):
+        return self.headers.get("Host") == "127.0.0.1:" + str(self.server.server_port)
+
     def do_GET(self):
+        if not self.valid_host():
+            self.json_reply(403, {"error": "Host not allowed"})
+            return
         if self.path == "/":
             self.reply(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/hardware":
+            self.json_reply(200, inspect_hardware())
         elif self.path == "/api/readiness":
             self.json_reply(200, readiness())
         elif self.path == "/api/health":
@@ -37,6 +46,9 @@ class Handler(BaseHTTPRequestHandler):
             self.json_reply(404, {"error": "Not found"})
 
     def do_POST(self):
+        if not self.valid_host():
+            self.json_reply(403, {"error": "Host not allowed"})
+            return
         if self.path not in ("/api/plan", "/api/story", "/api/render", "/api/job"):
             self.json_reply(404, {"error": "Not found"})
             return
