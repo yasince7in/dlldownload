@@ -1,0 +1,78 @@
+"""Run a complete project with trusted local executable adapters."""
+import argparse
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+from scene_pipeline import produce_scene
+from final_movie import assemble_movie
+from continuity import fingerprint
+
+def run_project(config, workspace, produce=produce_scene, assemble=assemble_movie):
+    root = Path(workspace).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    scenes = config["scenes"]
+    if not isinstance(scenes, list) or not 1 <= len(scenes) <= 100:
+        raise ValueError("Expected 1 to 100 scenes")
+    for scene in scenes:
+        if not isinstance(scene, dict) or not all(isinstance(scene.get(k), str) and scene[k].strip() for k in ("prompt", "dialogue")):
+            raise ValueError("Every scene needs prompt and dialogue")
+    keys = ("voice_model", "reference", "render_engine", "lip_engine", "quality_engine")
+    paths = {k: Path(config[k]).resolve(strict=True) for k in keys}
+    hashes = {k: fingerprint(p) for k,p in paths.items()}
+    voice_config = Path(str(paths["voice_model"]) + ".json")
+    hashes["voice_config"] = fingerprint(voice_config)
+    signature = hashlib.sha256(json.dumps([config, hashes], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    lock = root / "production.lock"
+    with lock.open("x"):
+        pass
+    try:
+        journal = root / "progress.json"
+        state = json.loads(journal.read_text()) if journal.exists() else {"signature": signature, "scenes": {}}
+        if state["signature"] != signature:
+            raise ValueError("Project inputs changed; use a new workspace")
+        def save():
+            temp = root / "progress.tmp"
+            temp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+            temp.replace(journal)
+        save()
+        clips = []
+        for i, scene in enumerate(scenes):
+            key = str(i)
+            target = root / f"scene-{i:03}.mp4"
+            prior = state["scenes"].get(key, {})
+            if prior.get("accepted") is True and target.is_file() and prior.get("sha256") == fingerprint(target):
+                clips.append(target)
+                continue
+            if target.exists():
+                raise RuntimeError("Unverified existing scene: " + str(target))
+            def render(attempt, output):
+                subprocess.run([str(paths["render_engine"]), "--prompt", scene["prompt"], "--reference", str(paths["reference"]), "--attempt", str(attempt), "--output", str(output)], check=True, timeout=7200)
+            report = produce(render, scene["dialogue"], paths["voice_model"], paths["reference"], paths["lip_engine"], paths["quality_engine"], config["thresholds"], target)
+            state["scenes"][key] = report
+            if report.get("accepted") is not True:
+                save()
+                return {"completed": False, "failed_scene": i, "progress": state}
+            report["sha256"] = fingerprint(target)
+            save()
+            clips.append(target)
+        final = root / "movie.mp4"
+        if final.exists():
+            if state.get("movie_sha256") != fingerprint(final):
+                raise RuntimeError("Unverified existing movie")
+        else:
+            assemble(clips, final)
+            state["movie_sha256"] = fingerprint(final)
+            save()
+        return {"completed": True, "movie": str(final)}
+    finally:
+        lock.unlink()
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("config", type=Path)
+    p.add_argument("workspace", type=Path)
+    a = p.parse_args()
+    result = run_project(json.loads(a.config.read_text(encoding="utf-8")), a.workspace)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    raise SystemExit(0 if result["completed"] else 1)
