@@ -3,6 +3,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 from nova import plan
+from comfy_adapter import submit
+from job_status import status
 from local_ai import generate
 from urllib.error import URLError
 from threading import BoundedSemaphore
@@ -32,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json_reply(404, {"error": "Not found"})
 
     def do_POST(self):
-        if self.path not in ("/api/plan", "/api/story"):
+        if self.path not in ("/api/plan", "/api/story", "/api/render", "/api/job"):
             self.json_reply(404, {"error": "Not found"})
             return
         if self.headers.get("Origin") not in (None, "http://127.0.0.1:8765"):
@@ -43,6 +45,27 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 65536:
                 raise ValueError("Invalid request size")
             data = json.loads(self.rfile.read(size))
+            if self.path in ("/api/render", "/api/job"):
+                try:
+                    if self.path == "/api/job":
+                        result = status(data["job_id"])
+                    else:
+                        # Only a locally installed, trusted workflow may be used.
+                        workflow_file = ROOT / "workflow.local.json"
+                        if not workflow_file.is_file():
+                            self.json_reply(503, {"error": "Install a trusted workflow.local.json first"})
+                            return
+                        workflow = json.loads(workflow_file.read_text(encoding="utf-8"))
+                        node, prompt = data["node"], data["prompt"]
+                        if not isinstance(node, str) or not isinstance(prompt, str) or not 0 < len(prompt.strip()) <= 16000:
+                            raise ValueError("Invalid render fields")
+                        result = submit(workflow, node, prompt)
+                    self.json_reply(200, result)
+                except (URLError, TimeoutError, RuntimeError, OSError):
+                    self.json_reply(503, {"error": "Local ComfyUI unavailable"})
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    self.json_reply(400, {"error": "Invalid workflow or job request"})
+                return
             if self.path == "/api/story":
                 fields = [data[k] for k in ("story", "character", "voice")]
                 if not all(isinstance(x, str) and x.strip() and len(x) <= 12000 for x in fields):
