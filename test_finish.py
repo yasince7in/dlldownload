@@ -22,12 +22,14 @@ class FinishTests(unittest.TestCase):
             assemble.side_effect = lambda clips, output: output
             synthesize.side_effect = lambda text, model, output: output
             mux.side_effect = lambda video, audio, output: output
+            run.side_effect = lambda args, **kwargs: Path(args[-1]).write_bytes(b"video")
             target = root / "final.mp4"
             self.assertEqual(finish([{"clip": str(clip), "dialogue": "Merhaba"}], "voice.onnx", target), target)
             assemble.assert_called_once()
             synthesize.assert_called_once()
             mux.assert_called_once()
             run.assert_called_once()
+            self.assertEqual(target.read_bytes(), b"video")
 
     def test_existing_output(self):
         with tempfile.TemporaryDirectory() as directory:
