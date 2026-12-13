@@ -1,6 +1,6 @@
 # Nova Video
 
-Experimental local-first video production toolkit. Nova currently provides a browser scene planner and separate optional adapters for local AI, speech and video assembly. It is not an end-to-end video generator yet.
+Experimental local-first video production toolkit. Nova currently provides a browser scene planner and separate optional adapters for local AI, speech and video assembly. A resumable project runner connects the local adapters, but requires operator-installed rendering, lip-sync and semantic evaluator executables. No bundled end-to-end model integration is available yet.
 
 ## Start
 
@@ -35,3 +35,7 @@ See [quick start](docs/quickstart.md), [ComfyUI](docs/comfyui.md), [rendering](d
 ## License
 
 Nova Video source code is licensed under the [MIT License](LICENSE). Third-party tools, dependencies and model weights retain their respective licenses.
+
+## Resumable production
+
+Run `python project_pipeline.py project.json workspace`. See [project configuration](docs/project-production.md). Approved scene hashes are checked on resume. A changed configuration requires a new workspace. After a hard crash, remove production.lock only after verifying that no producer is running. Never treat mock tests as evidence of visual quality.
