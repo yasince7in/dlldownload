@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 from nova import plan
+from local_setup import readiness
 from comfy_adapter import submit
 from job_status import status
 from local_ai import generate
@@ -28,6 +29,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             self.reply(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/readiness":
+            self.json_reply(200, readiness())
         elif self.path == "/api/health":
             self.json_reply(200, {"status": "ok", "service": "nova"})
         else:
