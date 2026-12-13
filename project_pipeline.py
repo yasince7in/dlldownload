@@ -7,6 +7,8 @@ from pathlib import Path
 from scene_pipeline import produce_scene
 from final_movie import assemble_movie
 from continuity import fingerprint
+from speech_quality import check_dialogue
+from functools import partial
 
 def run_project(config, workspace, produce=produce_scene, assemble=assemble_movie):
     root = Path(workspace).resolve()
@@ -22,6 +24,13 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
     hashes = {k: fingerprint(p) for k,p in paths.items()}
     voice_config = Path(str(paths["voice_model"]) + ".json")
     hashes["voice_config"] = fingerprint(voice_config)
+    options = {}
+    if config.get("speech_model"):
+        model = Path(config["speech_model"]).resolve(strict=True)
+        if not model.is_dir():
+            raise ValueError("Speech model must be a local directory")
+        hashes["speech_model"] = {p.relative_to(model).as_posix(): fingerprint(p) for p in sorted(model.rglob("*")) if p.is_file()}
+        options["speech_check"] = partial(check_dialogue, model_path=model, max_wer=config.get("max_wer", 0.15), device=config.get("speech_device", "cpu"))
     signature = hashlib.sha256(json.dumps([config, hashes], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     lock = root / "production.lock"
     with lock.open("x"):
@@ -48,7 +57,7 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
                 raise RuntimeError("Unverified existing scene: " + str(target))
             def render(attempt, output):
                 subprocess.run([str(paths["render_engine"]), "--prompt", scene["prompt"], "--reference", str(paths["reference"]), "--attempt", str(attempt), "--output", str(output)], check=True, timeout=7200)
-            report = produce(render, scene["dialogue"], paths["voice_model"], paths["reference"], paths["lip_engine"], paths["quality_engine"], config["thresholds"], target)
+            report = produce(render, scene["dialogue"], paths["voice_model"], paths["reference"], paths["lip_engine"], paths["quality_engine"], config["thresholds"], target, **options)
             state["scenes"][key] = report
             if report.get("accepted") is not True:
                 save()
