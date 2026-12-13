@@ -1,18 +1,35 @@
 # Nova Video
 
-Early-stage multi-scene video planning toolkit. The current Python prototype exports consistent character and voice descriptions across scenes as JSON. It does not render video or guarantee model consistency.
+Experimental local-first video production toolkit. Nova currently provides a browser scene planner and separate optional adapters for local AI, speech and video assembly. It is not an end-to-end video generator yet.
 
-## Usage
-Python 3.10+; no external dependencies.
+## Start
 
-```sh
-python nova.py --character 'Riza, red jacket' --voice 'Turkish' 'Enters room' 'Sits down'
-```
+Python 3.10+ required. Clone this repository and run `python server.py`, then open http://127.0.0.1:8765. Alternatively open index.html directly for the browser planner.
 
-## Roadmap
-- Local and remote rendering adapters
-- Character reference management
-- Audio and subtitle assembly
-- Web studio
+## Modules
 
-Previous repository title: dlldownload.
+| File | Purpose |
+|---|---|
+| nova.py | Scene prompt planning |
+| local_ai.py | Ollama story planning |
+| character_memory.py | Character reference manifests |
+| comfy_adapter.py | Local ComfyUI workflow submission |
+| job_status.py | ComfyUI history lookup |
+| autopilot.py | Batch scene submission and journal |
+| voice.py | Local Piper speech synthesis |
+| render.py | Silent clip assembly |
+| audio_mux.py | Attach narration to video |
+| doctor.py | Dependency diagnostics |
+| server.py | Local HTTP server |
+
+## Tests
+
+Run `python -m unittest discover -v`. GitHub Actions is configured for Python 3.10 and 3.12. Model integration requires separate manual testing.
+
+## Requirements and limitations
+
+Optional tools and models must be installed separately. No model weights are bundled. Character reference fingerprints do not guarantee visual consistency. The browser UI is not connected to all adapters. Do not expose the development server to the internet.
+
+See [quick start](docs/quickstart.md), [ComfyUI](docs/comfyui.md), [rendering](docs/rendering.md) and [contributing](CONTRIBUTING.md).
+
+License status: no project-wide license has been applied yet.
