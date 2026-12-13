@@ -3,6 +3,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 from nova import plan
+from local_ai import generate
+from urllib.error import URLError
+from threading import BoundedSemaphore
+AI_SLOT = BoundedSemaphore(1)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -28,7 +32,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json_reply(404, {"error": "Not found"})
 
     def do_POST(self):
-        if self.path != "/api/plan":
+        if self.path not in ("/api/plan", "/api/story"):
             self.json_reply(404, {"error": "Not found"})
             return
         if self.headers.get("Origin") not in (None, "http://127.0.0.1:8765"):
@@ -39,6 +43,21 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 65536:
                 raise ValueError("Invalid request size")
             data = json.loads(self.rfile.read(size))
+            if self.path == "/api/story":
+                fields = [data[k] for k in ("story", "character", "voice")]
+                if not all(isinstance(x, str) and x.strip() and len(x) <= 12000 for x in fields):
+                    raise ValueError("Invalid story fields")
+                if not AI_SLOT.acquire(blocking=False):
+                    self.json_reply(429, {"error": "Story planner busy"})
+                    return
+                try:
+                    result = generate(*fields)
+                    self.json_reply(200, result)
+                except (URLError, TimeoutError, ValueError, KeyError, TypeError):
+                    self.json_reply(503, {"error": "Local Ollama unavailable or invalid model response"})
+                finally:
+                    AI_SLOT.release()
+                return
             character, voice, scenes = data["character"], data["voice"], data["scenes"]
             if not isinstance(character, str) or not isinstance(voice, str) or not isinstance(scenes, list) or not 1 <= len(scenes) <= 100 or not all(isinstance(s, str) for s in scenes):
                 raise ValueError("Invalid plan fields")
