@@ -1,0 +1,3 @@
+ # Offline finishing
+
+Install FFmpeg and Piper with a compatible local ONNX voice and JSON configuration. Render clips separately using your trusted ComfyUI workflow. Create a JSON manifest such as `[{"clip":"scene1.mp4","dialogue":"Merhaba dünya"}]`. Run `python finish.py scenes.json --model voice.onnx --output final.mp4`. This normalizes clips, synthesizes narration, attaches it per scene and joins the results. Narration is padded or truncated to the clip duration. Original clip audio is removed. No lip synchronization, voice cloning, automatic clip retrieval or cloud service is provided. This is a CLI integration and has not been validated with actual models yet.
