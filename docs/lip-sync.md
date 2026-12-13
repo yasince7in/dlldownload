@@ -1,0 +1,3 @@
+ # Local lip synchronization
+
+The adapter accepts a trusted executable wrapper installed by the operator. The wrapper must accept `--video`, `--audio`, and `--output`, and produce an MP4 with both audio and video. Run `python lip_sync.py --video scene.mp4 --audio speech.wav --output synced.mp4 --engine /absolute/path/to/wrapper`. FFprobe is required. No specific model or wrapper is bundled. A MuseTalk integration must be implemented and tested separately against its installed version and license. Stream validation does not measure lip alignment or identity. Do not use untrusted executables. No cloud service is required by this adapter itself.
