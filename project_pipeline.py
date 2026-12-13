@@ -9,6 +9,8 @@ from final_movie import assemble_movie
 from continuity import fingerprint
 from speech_quality import check_dialogue
 from functools import partial
+from face_quality import evaluate as face_evaluate
+from voice_quality import compare as voice_compare
 
 def run_project(config, workspace, produce=produce_scene, assemble=assemble_movie):
     root = Path(workspace).resolve()
@@ -31,6 +33,17 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
             raise ValueError("Speech model must be a local directory")
         hashes["speech_model"] = {p.relative_to(model).as_posix(): fingerprint(p) for p in sorted(model.rglob("*")) if p.is_file()}
         options["speech_check"] = partial(check_dialogue, model_path=model, max_wer=config.get("max_wer", 0.15), device=config.get("speech_device", "cpu"))
+    if config.get("face_detector") or config.get("face_recognizer"):
+        detector = Path(config["face_detector"]).resolve(strict=True)
+        recognizer = Path(config["face_recognizer"]).resolve(strict=True)
+        hashes.update(face_detector=fingerprint(detector), face_recognizer=fingerprint(recognizer))
+        options["face_check"] = partial(face_evaluate, detector_model=detector, recognizer_model=recognizer, threshold=config["face_threshold"])
+    if config.get("speaker_model"):
+        speaker = Path(config["speaker_model"]).resolve(strict=True)
+        if not speaker.is_dir():
+            raise ValueError("Speaker model must be a directory")
+        hashes["speaker_model"] = {p.relative_to(speaker).as_posix(): fingerprint(p) for p in sorted(speaker.rglob("*")) if p.is_file()}
+        options["voice_check"] = partial(voice_compare, model_path=speaker, threshold=config["speaker_threshold"])
     signature = hashlib.sha256(json.dumps([config, hashes], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     lock = root / "production.lock"
     with lock.open("x"):
