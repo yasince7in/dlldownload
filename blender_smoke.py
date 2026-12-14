@@ -34,6 +34,34 @@ def main():
     scene.frame_set(61)
     assert abs(cube.location.x - 2) < 0.0001
     scene.frame_set(1)
+    # Real evaluated armature and IK constraint smoke test.
+    from animation_terrain import sample_bone, ground_at
+    from animation_foot_ik import apply_foot_ik
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(0,0,-2))
+    ground=bpy.context.object
+    hit=ground_at(scene,bpy.context.evaluated_depsgraph_get(),5,5)
+    assert hit["object"]==ground.name and abs(hit["position"][2]+2)<1e-5
+    bpy.ops.object.armature_add(location=(5,5,0))
+    rig=bpy.context.object
+    bpy.ops.object.mode_set(mode="EDIT")
+    upper=rig.data.edit_bones[0]
+    upper.name="Upper"
+    upper.head=(0,0,0)
+    upper.tail=(0,0.3,-1)
+    lower=rig.data.edit_bones.new("Lower")
+    lower.head=upper.tail
+    lower.tail=(0,0,-2)
+    lower.parent=upper
+    lower.use_connect=True
+    bpy.ops.object.mode_set(mode="OBJECT")
+    points=sample_bone(bpy,rig.name,"Lower",1,3)
+    assert len(points)==3 and abs(points[0][2]+2)<1e-5
+    apply_foot_ik(bpy,[{"rig":rig.name,"bone":"Lower","contacts":[
+        {"start":0,"end":0.5,"position":[5,5.2,-1.8]}]}],24)
+    scene.frame_set(6)
+    points=sample_bone(bpy,rig.name,"Lower",6,6)
+    assert sum((a-b)**2 for a,b in zip(points[0],[5,5.2,-1.8]))<0.0025
+    scene.frame_set(1)
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 2
