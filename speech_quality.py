@@ -2,6 +2,19 @@
 import re
 import unicodedata
 from pathlib import Path
+from functools import lru_cache
+from threading import Lock
+
+_MODEL_LOCK = Lock()
+
+@lru_cache(maxsize=1)
+def load_model(path, device):
+    from faster_whisper import WhisperModel
+    return WhisperModel(path, device=device, compute_type="int8" if device=="cpu" else "float16", local_files_only=True)
+
+def release_model():
+    with _MODEL_LOCK:
+        load_model.cache_clear()
 
 def words(text):
     text = unicodedata.normalize("NFC", text).replace("I", "ı").replace("İ", "i").lower()
@@ -24,9 +37,11 @@ def check_dialogue(audio, expected, model_path, max_wer=0.15, device="cpu"):
         raise ValueError("Invalid word error threshold")
     audio = Path(audio).resolve(strict=True)
     model_path = Path(model_path).resolve(strict=True)
-    from faster_whisper import WhisperModel
-    model = WhisperModel(str(model_path), device=device, compute_type="int8" if device=="cpu" else "float16", local_files_only=True)
-    segments, _ = model.transcribe(str(audio), language="tr", beam_size=5)
-    transcript = " ".join(s.text.strip() for s in segments)
+    if device not in ("cpu", "cuda"):
+        raise ValueError("Choose cpu or cuda")
+    with _MODEL_LOCK:
+        model = load_model(str(model_path), device)
+        segments, _ = model.transcribe(str(audio), language="tr", beam_size=5)
+        transcript = " ".join(s.text.strip() for s in segments)
     error = word_error(expected, transcript)
     return {"transcript":transcript,"word_error_rate":error,"dialogue_pass":error<=max_wer}
