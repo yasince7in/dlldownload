@@ -61,6 +61,15 @@ def animate(spec, bpy):
                 if curve.data_path in ("location","rotation_euler"):
                     for point in curve.keyframe_points:
                         point.interpolation="LINEAR"
+    if spec.get("gesture_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_gesture import plan_gestures
+        for item in spec["gesture_tracks"]:
+            gesture=plan_gestures(item["rig"],item["dialogue"],item["actions"],item.get("seed",42))
+            if gesture["clips"]:
+                if any(t["rig"]==gesture["rig"] for t in rig_tracks):
+                    raise ValueError("Gesture track conflicts with existing rig motion")
+                rig_tracks.append(gesture)
     if rig_tracks:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_rig import schedule
