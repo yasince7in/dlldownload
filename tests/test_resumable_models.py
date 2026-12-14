@@ -34,3 +34,21 @@ class ResumeTests(unittest.TestCase):
                 install_resumable(root,asset,lambda *a,**k:Response(b"bad"))
             self.assertEqual(dest.read_bytes(),b"old")
             self.assertFalse(list(Path(root).glob("*.part")))
+
+    def test_invalid_range_preserves_partial(self):
+        data=b"abcdef"
+        asset={"path":"model.bin","url":"https://example.org/model","size":6,"sha256":hashlib.sha256(data).hexdigest()}
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(OSError):
+                install_resumable(root,asset,lambda *a,**k:Response(data[:3]))
+            with self.assertRaises(ValueError):
+                install_resumable(root,asset,lambda *a,**k:Response(data[3:],206,{"Content-Range":"bytes 2-4/6"}))
+            self.assertEqual(next(Path(root).glob("*.part")).read_bytes(),data[:3])
+    def test_server_ignores_range(self):
+        data=b"abcdef"
+        asset={"path":"model.bin","url":"https://example.org/model","size":6,"sha256":hashlib.sha256(data).hexdigest()}
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(OSError):
+                install_resumable(root,asset,lambda *a,**k:Response(data[:3]))
+            install_resumable(root,asset,lambda *a,**k:Response(data))
+            self.assertEqual((Path(root)/"model.bin").read_bytes(),data)
