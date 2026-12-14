@@ -6,7 +6,7 @@ from pathlib import Path
 def check(root):
     root=Path(root)
     issues=[]
-    for name in ("ffmpeg","ffprobe","piper"):
+    for name in ("ffmpeg","ffprobe"):
         if not shutil.which(name): issues.append("Missing executable: "+name)
     try:
         config=json.loads((root/"project.local.json").read_text(encoding="utf-8"))
@@ -30,10 +30,16 @@ def check(root):
             if not isinstance(entry,dict):
                 issues.append("Invalid character: "+name)
                 continue
-            for key in ("reference","voice_model"):
-                asset(entry.get(key),name+"."+key)
-            voice=entry.get("voice_model")
-            if isinstance(voice,str): asset(voice+".json",name+".voice_config")
+            asset(entry.get("reference"),name+".reference")
+            if entry.get("expressive_engine"):
+                asset(entry.get("expressive_engine"),name+".expressive_engine")
+                asset(entry.get("voice_reference"),name+".voice_reference")
+            else:
+                if not shutil.which("piper") and "Missing executable: piper" not in issues:
+                    issues.append("Missing executable: piper")
+                asset(entry.get("voice_model"),name+".voice_model")
+                voice=entry.get("voice_model")
+                if isinstance(voice,str): asset(voice+".json",name+".voice_config")
     for key in ("speech_model","speaker_model","face_detector","face_recognizer","soundtrack"):
         if config.get(key): asset(config[key],key,key in ("speech_model","speaker_model"))
     thresholds=config.get("thresholds")
