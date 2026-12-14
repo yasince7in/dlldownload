@@ -21,6 +21,13 @@ def apply_foot_ik(bpy, tracks, fps=30):
             raise ValueError("Foot IK already configured")
         contacts=[]
         last=0
+        pole=None
+        if track.get("pole"):
+            pole=bpy.data.objects.get(track["pole"])
+            if pole is None: raise ValueError("Missing pole target")
+        angle=track.get("pole_angle",0)
+        if type(angle) not in (int,float) or not math.isfinite(angle):
+            raise ValueError("Invalid pole angle")
         for contact in track["contacts"]:
             start,end=contact["start"],contact["end"]
             p=contact["position"]
@@ -32,9 +39,9 @@ def apply_foot_ik(bpy, tracks, fps=30):
             contacts.append((a,b,p))
             last=b+1
         if contacts:
-            planned.append((rig,bone,contacts))
+            planned.append((rig,bone,contacts,pole,angle))
     finish=1
-    for rig,bone,contacts in planned:
+    for rig,bone,contacts,pole,angle in planned:
         target=bpy.data.objects.new("Nova Foot "+rig.name+" "+bone.name,None)
         bpy.context.scene.collection.objects.link(target)
         constraint=bone.constraints.new("IK")
@@ -42,6 +49,9 @@ def apply_foot_ik(bpy, tracks, fps=30):
         constraint.target=target
         constraint.chain_count=2
         constraint.use_stretch=False
+        if pole is not None:
+            constraint.pole_target=pole
+            constraint.pole_angle=angle
         for a,b,p in contacts:
             for frame in (a,b):
                 target.location=p
