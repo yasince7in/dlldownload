@@ -98,6 +98,22 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         return verdict
     def remembered_review(scene,clip,previous):
         verdict=assess(scene,clip,previous)
+        import os
+        timeline=timelines.get(scene["shot_index"])
+        if os.environ.get("NOVA_EXPERIMENTAL_LIP_REPAIR")=="1" and sync and timeline and len(timeline["cues"])==1 and verdict.get("accepted"):
+            from nova_lip_repair import score,trial
+            baseline=score(verdict.get("av_alignment",{}))
+            if baseline is not None and baseline<0.2:
+                try:
+                    def render_candidate(source,target):
+                        synced=sync(source,Path(timeline["cues"][0]["file"]),target.parent/"synced.mp4")
+                        seconds=duration(source)
+                        if abs(duration(synced)-seconds)>.1:raise ValueError("Repair changed duration")
+                        mux(synced,target,timeline["cues"],seconds)
+                    result=trial(clip,verdict,render_candidate,lambda candidate:assess(scene,candidate,previous))
+                    verdict["lip_repair"]={"status":"candidate_available","path":str(result[0]),"alignment":result[1].get("av_alignment")} if result else {"status":"original_retained"}
+                except Exception as exc:
+                    verdict["lip_repair"]={"status":"failed","reason":type(exc).__name__}
         render_profile=getattr(generate,"last_render",None)
         checks=verdict.get("checks",{})
         from nova_visual_inspector import CHECKS
