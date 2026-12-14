@@ -2,7 +2,7 @@
 import json, os, tempfile
 from pathlib import Path
 
-def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None):
+def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,resume=False):
     if type(max_attempts) is not int or not 1<=max_attempts<=5:
         raise ValueError("Invalid retry limit")
     scenes=plan["scenes"]
@@ -17,18 +17,34 @@ def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None):
             os.replace(tmp,folder/"progress.json")
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
-    if (folder/"progress.json").exists():raise ValueError("Use a new production folder")
-    save()
+    import hashlib
+    fingerprint=hashlib.sha256(json.dumps(plan,sort_keys=True,ensure_ascii=False,allow_nan=False).encode()).hexdigest()
+    state["plan_hash"]=fingerprint
     accepted=[]
+    checkpoint=folder/"progress.json"
+    if checkpoint.exists():
+        if not resume:raise ValueError("Use a new production folder")
+        old=json.loads(checkpoint.read_text(encoding="utf-8"))
+        if old.get("plan_hash")!=fingerprint:raise ValueError("Production plan changed")
+        if old.get("status")=="completed":raise ValueError("Production already completed")
+        for i,record in enumerate(old["scenes"]):
+            if i>=len(scenes) or record["index"]!=i:raise ValueError("Invalid checkpoint")
+            attempts=record["attempts"]
+            if not attempts or not attempts[-1]["accepted"]:break
+            clip=Path(attempts[-1]["clip"]).resolve(strict=True)
+            if not clip.is_relative_to(folder.resolve()) or not clip.is_file() or not clip.stat().st_size:raise ValueError("Invalid saved clip")
+            accepted.append(clip)
+            state["scenes"].append(record)
+    save()
     try:
         for i,scene in enumerate(scenes):
+            if i<len(accepted):continue
             record={"index":i,"attempts":[]};state["scenes"].append(record)
             feedback=""
             verdict=None
             clip=None
             for attempt in range(max_attempts):
-                work=folder/f"scene_{i:03d}_attempt_{attempt:02d}"
-                work.mkdir()
+                work=Path(tempfile.mkdtemp(prefix=f"scene_{i:03d}_attempt_{attempt:02d}_",dir=folder))
                 previous=accepted[-1] if accepted else None
                 repaired=repair(scene,work,clip,verdict) if repair and verdict is not None else None
                 clip=Path(repaired if repaired is not None else generate(scene,work,previous,feedback))
