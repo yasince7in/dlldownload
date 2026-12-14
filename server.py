@@ -8,6 +8,7 @@ from project_archive import archive, resolve_movie
 from nova import plan
 from studio_jobs import StudioJobs
 from hardware import inspect_hardware
+from preflight import check as preflight
 from model_profile import local_profile
 from local_setup import readiness
 from comfy_adapter import submit
@@ -50,6 +51,8 @@ class Handler(BaseHTTPRequestHandler):
             self.movie_reply(key)
         elif self.path == "/api/production":
             self.json_reply(200, JOBS.status())
+        elif self.path == "/api/preflight":
+            self.json_reply(200, preflight(ROOT))
         elif self.path == "/api/profile":
             self.json_reply(200, local_profile(ROOT))
         elif self.path == "/api/hardware":
