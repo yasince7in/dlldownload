@@ -2,7 +2,20 @@
 import argparse
 import json
 import urllib.request
-from nova import plan
+def parse_outline(result, character, voice):
+    scenes = result.get("scenes") if isinstance(result,dict) else None
+    if not isinstance(scenes,list) or not 1 <= len(scenes) <= 12:
+        raise ValueError("Invalid scene count")
+    output = []
+    for i, scene in enumerate(scenes,1):
+        if not isinstance(scene,dict):
+            raise ValueError("Expected structured scene")
+        fields = {k:scene.get(k) for k in ("visual","dialogue","camera")}
+        if not all(isinstance(v,str) and 0 < len(v.strip()) <= 4000 for v in fields.values()):
+            raise ValueError("Invalid scene fields")
+        output.append({"id":i,"character":"default","prompt":f"Keep character consistent: {character}. Camera: {fields['camera']}. Scene: {fields['visual']}","dialogue":fields["dialogue"],"camera":fields["camera"]})
+    return {"version":2,"character":character,"voice":voice,"scenes":output}
+
 
 def generate(story, character, voice, model="qwen2.5:7b"):
     if not all(x.strip() for x in (story, character, voice, model)):
@@ -10,7 +23,7 @@ def generate(story, character, voice, model="qwen2.5:7b"):
     payload = {
         "model": model, "stream": False, "format": "json",
         "messages": [
-            {"role": "system", "content": "Create a cinematic scene outline. Return only a JSON object with a scenes array of 1 to 12 nonempty strings. Preserve the supplied character and voice. Include camera, action and dialogue in each scene."},
+            {"role": "system", "content": "Create a cinematic single-character story. Return only a JSON object with a scenes array of 1 to 12 objects, each with nonempty string fields visual, camera, dialogue. Visual describes action, setting and lighting without spoken words. Camera describes shot and movement. Dialogue contains only natural spoken Turkish, matching the supplied voice and dialect, no speaker labels or stage directions. Preserve character appearance and wardrobe across scenes."},
             {"role": "user", "content": json.dumps({"story": story, "character": character, "voice": voice}, ensure_ascii=False)}
         ]
     }
@@ -22,10 +35,7 @@ def generate(story, character, voice, model="qwen2.5:7b"):
     if len(raw) > 2_000_000:
         raise ValueError("Model response too large")
     result = json.loads(json.loads(raw)["message"]["content"])
-    scenes = result.get("scenes") if isinstance(result, dict) else None
-    if not isinstance(scenes, list) or not 1 <= len(scenes) <= 12 or not all(isinstance(s, str) and s.strip() for s in scenes):
-        raise ValueError("Invalid scene outline from model")
-    return plan(character, voice, scenes)
+    return parse_outline(result, character, voice)
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
