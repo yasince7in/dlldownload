@@ -34,6 +34,10 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_material import apply_materials
         apply_materials(bpy,spec["materials"])
+    if spec.get("lighting"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_lighting import apply_lighting
+        apply_lighting(bpy,spec["lighting"])
     scene.frame_end=end
     scene.frame_set(1)
     return end
