@@ -10,7 +10,7 @@ from nova_audio_assembly import assemble
 def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper'):
     for scene in plan["scenes"]:
         if scene.get("dialogue") and not voices:raise ValueError("Voice profiles required")
-        if not 1<=scene["seconds"]<=5:raise ValueError("Split scenes into 1–5 second clips")
+        if not 1<=scene["seconds"]<=150:raise ValueError("Invalid scene duration")
     from copy import deepcopy
     from animation_dialogue import build_dialogue
     from animation_audio import mux
@@ -24,6 +24,8 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         from nova_speech_review import SpeechReviewer
         speech=SpeechReviewer(whisper_model)
     profiles={name:profile(Path.home()/"NovaVideos"/"voices",key) for name,key in (voices or {}).items()}
+    from nova_scene_split import split
+    plan=split(plan,profiles,folder/"split_cache",piper=piper)
     timelines={}
     for i,scene in enumerate(plan["scenes"]):
         if scene.get("dialogue"):
