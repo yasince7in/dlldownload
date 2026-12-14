@@ -1,5 +1,6 @@
 """Local cinematic proof-of-concept production orchestrator."""
 import argparse
+import math
 import json
 import subprocess
 import tempfile
@@ -18,17 +19,19 @@ def produce(spec,output,blender="blender",piper="piper",ffmpeg="ffmpeg"):
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
         work=Path(folder)
         timeline=build_dialogue(spec["dialogue"],spec["voices"],work/"voices",piper=piper)
-        if timeline["duration"]>2 or len(timeline["cues"])>64:
-            raise ValueError("Dialogue exceeds current two-second demo capacity")
+        fps=16 if quality=="preview" else 24
+        duration=math.ceil(max(2,timeline["duration"]+0.4)*fps)/fps
+        if duration>120 or len(timeline["cues"])>64:
+            raise ValueError("Scene exceeds 120 seconds or 64 audio cues")
         silent=work/"silent.mp4"
         script=Path(__file__).with_name("animation_cinematic_demo.py").resolve()
-        subprocess.run([blender,"-b","-t","2","--python-exit-code","1","--python",str(script),"--",str(silent),"--quality",quality],check=True,timeout=7200)
+        subprocess.run([blender,"-b","-t","2","--python-exit-code","1","--python",str(script),"--",str(silent),"--quality",quality,"--duration",str(duration)],check=True,timeout=7200)
         final=work/"final.mp4"
-        render_dialogue(silent,final,timeline,2,ffmpeg)
+        render_dialogue(silent,final,timeline,duration,ffmpeg)
         if final.stat().st_size<1024:
             raise ValueError("Invalid rendered output")
         final.replace(output)
-    return {"output":str(output),"quality":quality,"duration":2,"dialogue_duration":timeline["duration"],"elapsed":round(time.monotonic()-started,3),"mode":"procedural_demo"}
+    return {"output":str(output),"quality":quality,"duration":duration,"dialogue_duration":timeline["duration"],"elapsed":round(time.monotonic()-started,3),"mode":"procedural_demo"}
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
