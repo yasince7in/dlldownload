@@ -6,6 +6,13 @@ import os
 import sys
 from pathlib import Path
 
+def select_device(device, cuda_available):
+    if device not in ("auto","cpu","cuda"):
+        raise ValueError("Invalid device")
+    if device=="cuda" and not cuda_available:
+        raise RuntimeError("CUDA requested but unavailable in PyTorch")
+    return ("cuda" if cuda_available else "cpu") if device=="auto" else device
+
 def run(text, reference, output, pace, model_dir, device="cpu"):
     if not text.strip() or len(text)>16000 or not math.isfinite(pace) or not 0.7<=pace<=1.4:
         raise ValueError("Invalid dialogue or pace")
@@ -15,7 +22,9 @@ def run(text, reference, output, pace, model_dir, device="cpu"):
     reference=Path(reference).resolve(strict=True)
     output=Path(output)
     if output.exists(): raise FileExistsError(output)
-    if device not in ("cpu","cuda"): raise ValueError("Invalid device")
+    if device not in ("auto","cpu","cuda"): raise ValueError("Invalid device")
+    import torch
+    device=select_device(device,torch.cuda.is_available())
     from TTS.tts.configs.xtts_config import XttsConfig
     from TTS.tts.models.xtts import Xtts
     import soundfile
@@ -38,6 +47,6 @@ def main():
     if a.emotion!="neutral":
         print("XTTS adapter does not guarantee emotion control",file=sys.stderr)
     if not os.environ.get("NOVA_XTTS_MODEL"): p.error("Set NOVA_XTTS_MODEL to the local model directory")
-    run(sys.stdin.read(16001),a.reference,a.output,a.pace,os.environ["NOVA_XTTS_MODEL"],os.environ.get("NOVA_XTTS_DEVICE","cpu"))
+    run(sys.stdin.read(16001),a.reference,a.output,a.pace,os.environ["NOVA_XTTS_MODEL"],os.environ.get("NOVA_XTTS_DEVICE","auto"))
 
 if __name__=="__main__": main()
