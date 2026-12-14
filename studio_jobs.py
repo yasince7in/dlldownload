@@ -11,6 +11,7 @@ class StudioJobs:
         self.root = Path(root).resolve()
         self.lock = Lock()
         self.process = None
+        self.series = False
         self.workspace = self.root / 'production.local'
 
     def start(self, scenes=None):
@@ -23,8 +24,8 @@ class StudioJobs:
             workspace = self.root / "production.local"
             workspace.mkdir(exist_ok=True)
             if scenes is not None:
-                if not isinstance(scenes,list) or not 1 <= len(scenes) <= 100:
-                    raise ValueError("Expected 1 to 100 scenes")
+                if not isinstance(scenes,list) or not scenes:
+                    raise ValueError("Expected nonempty scenes")
                 clean = []
                 template = json.loads(config.read_text(encoding="utf-8"))
                 cast = template.get("characters", {"default": {}})
@@ -49,20 +50,25 @@ class StudioJobs:
                     config.write_text(payload,encoding="utf-8")
                 elif config.read_text(encoding="utf-8") != payload:
                     raise ValueError("Stored project differs")
+            settings = json.loads(config.read_text(encoding="utf-8"))
+            self.series = len(settings.get("scenes",[])) > 100
             self.workspace = workspace
+            engine = "series_production.py" if self.series else "project_pipeline.py"
             with (workspace / "production.log").open("ab") as log:
-                self.process = subprocess.Popen([sys.executable,str(self.root/"project_pipeline.py"),str(config),str(workspace)],cwd=self.root,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
+                self.process = subprocess.Popen([sys.executable,str(self.root/engine),str(config),str(workspace)],cwd=self.root,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
             return {"state":"running"}
 
     def status(self):
         with self.lock:
             code = self.process.poll() if self.process is not None else None
             state = "idle" if self.process is None else "running" if code is None else "completed" if code == 0 else "failed"
-            progress = self.workspace / "progress.json"
-            scenes = {}
-            if progress.is_file():
+            paths = list(self.workspace.glob("*/batch-*/progress.json")) if self.series else [self.workspace/"progress.json"]
+            approved = recorded = 0
+            for progress in paths:
                 try:
                     scenes = json.loads(progress.read_text(encoding="utf-8")).get("scenes",{})
-                except (ValueError,OSError):
-                    pass
-            return {"state":state,"exit_code":code,"approved":sum(s.get("accepted") is True for s in scenes.values()),"recorded":len(scenes)}
+                    approved += sum(s.get("accepted") is True for s in scenes.values())
+                    recorded += len(scenes)
+                except (ValueError,OSError,AttributeError):
+                    continue
+            return {"state":state,"exit_code":code,"approved":approved,"recorded":recorded,"series":self.series}
