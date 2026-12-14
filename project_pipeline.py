@@ -29,17 +29,22 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
     hashes = {k: fingerprint(p) for k,p in paths.items()}
     cast = config.get("characters")
     if cast is None:
-        cast = {"default": {k:config[k] for k in ("voice_model","reference")}}
+        cast = {"default": {k:config[k] for k in ("voice_model","reference","expressive_engine","voice_reference","pace") if k in config}}
     if not isinstance(cast,dict) or not 1 <= len(cast) <= 32:
         raise ValueError("Expected 1 to 32 characters")
     assets = {}
     for name, character in cast.items():
         if not isinstance(name,str) or not name.strip() or not isinstance(character,dict):
             raise ValueError("Invalid character")
-        voice = Path(character["voice_model"]).resolve(strict=True)
+        voice = Path(character["voice_model"]).resolve(strict=True) if not character.get("expressive_engine") else None
         reference = Path(character["reference"]).resolve(strict=True)
         assets[name] = (voice,reference)
-        hashes["cast:"+name] = [fingerprint(voice),fingerprint(reference),fingerprint(Path(str(voice)+".json"))]
+        if voice is None:
+            engine=Path(character["expressive_engine"]).resolve(strict=True)
+            voice_ref=Path(character["voice_reference"]).resolve(strict=True)
+            hashes["cast:"+name]=[fingerprint(engine),fingerprint(voice_ref),fingerprint(reference)]
+        else:
+            hashes["cast:"+name] = [fingerprint(voice),fingerprint(reference),fingerprint(Path(str(voice)+".json"))]
     for scene in scenes:
         if scene.get("character","default") not in assets:
             raise ValueError("Unknown scene character")
@@ -95,6 +100,9 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
             def render(attempt, output):
                 subprocess.run([str(paths["render_engine"]), "--prompt", scene["prompt"], "--reference", str(reference), "--attempt", str(attempt), "--output", str(output)], check=True, timeout=7200)
             scene_options=dict(options)
+            character=cast[scene.get("character","default")]
+            if character.get("expressive_engine"):
+                scene_options.update(expressive_engine=character["expressive_engine"],voice_reference=character["voice_reference"],emotion=scene.get("emotion","neutral"))
             if scene_pace(scene)!=1.0: scene_options["pace"]=scene_pace(scene)
             report = produce(render, scene["dialogue"], voice, reference, paths["lip_engine"], paths["quality_engine"], config["thresholds"], target, **scene_options)
             state["scenes"][key] = report
