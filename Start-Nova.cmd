@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 py -3 -c "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
 if not errorlevel 1 (
-  py -3 nova_studio.py
+  py -3 nova_launch.py
   goto done
 )
 python -c "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
@@ -12,7 +12,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-python nova_studio.py
+python nova_launch.py
 :done
 echo Nova Studio stopped. Check any errors above.
 pause
