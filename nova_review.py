@@ -8,6 +8,10 @@ def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",op
     if seconds<=0: return {"accepted":False,"feedback":"Empty video"}
     if "seconds" in scene and abs(seconds-scene["seconds"])>0.5:
         return {"accepted":False,"feedback":f"Duration {seconds:.2f}s differs from target {scene['seconds']}s"}
+    from nova_audio_review import inspect as audio_inspect,warnings as audio_warnings
+    audio=audio_inspect(clip,ffmpeg,ffprobe)
+    audio_issues=audio_warnings(audio,scene)
+    if audio_issues:return {"accepted":False,"feedback":"; ".join(audio_issues),"audio":audio}
     from nova_motion_review import inspect,warnings
     metrics=inspect(clip,ffmpeg,ffprobe)
     issues=warnings(metrics,scene)
@@ -25,5 +29,6 @@ def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",op
         with opener(req,timeout=300) as response: result=json.load(response)
         verdict=json.loads(result["message"]["content"])
         if type(verdict.get("accepted")) is not bool or not isinstance(verdict.get("feedback"),str):raise ValueError("Invalid visual review")
+        verdict["audio"]=audio
         verdict["motion"]=metrics
         return verdict
