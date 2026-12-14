@@ -6,6 +6,7 @@ from pathlib import Path
 from project_pipeline import run_project
 from final_movie import assemble_movie
 from continuity import fingerprint
+from soundtrack import finish_soundtrack
 
 def produce_series(config, workspace, produce=run_project, assemble=assemble_movie):
     scenes=config["scenes"]
@@ -21,6 +22,7 @@ def produce_series(config, workspace, produce=run_project, assemble=assemble_mov
         movies=[]
         for start in range(0,len(scenes),100):
             batch=dict(config,scenes=scenes[start:start+100])
+            batch.pop("soundtrack",None)
             result=produce(batch,root/f"batch-{start//100:05}")
             if result.get("completed") is not True:
                 return {"completed":False,"failed_batch":start//100,"detail":result}
@@ -36,6 +38,7 @@ def produce_series(config, workspace, produce=run_project, assemble=assemble_mov
             temp=root/"series.tmp"
             temp.write_text(json.dumps({"inputs":inputs,"output":fingerprint(final)}),encoding="utf-8")
             temp.replace(manifest)
+        final=finish_soundtrack(config,final)
         return {"completed":True,"movie":str(final),"batches":len(movies)}
     finally:
         lock.unlink()
