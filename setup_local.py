@@ -10,6 +10,7 @@ GROUPS={
     "face":["opencv-python-headless"],
     "speaker":["torch","torchaudio","speechbrain"],
     "voice":["piper-tts"],
+    "xtts":["coqui-tts","soundfile","torch","torchaudio"],
 }
 def install(root,groups,runner=subprocess.run):
     if not groups or any(g not in GROUPS for g in groups):
