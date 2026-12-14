@@ -8,6 +8,10 @@ def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",op
     if seconds<=0: return {"accepted":False,"feedback":"Empty video"}
     if "seconds" in scene and abs(seconds-scene["seconds"])>0.5:
         return {"accepted":False,"feedback":f"Duration {seconds:.2f}s differs from target {scene['seconds']}s"}
+    from nova_motion_review import inspect,warnings
+    metrics=inspect(clip,ffmpeg,ffprobe)
+    issues=warnings(metrics,scene)
+    if issues: return {"accepted":False,"feedback":"; ".join(issues),"motion":metrics}
     with tempfile.TemporaryDirectory() as tmp:
         images=[]
         for source,times in [(clip,[seconds*.1,seconds*.5,seconds*.9])]+([(previous,[duration(previous,ffprobe)*.9])] if previous else []):
@@ -21,4 +25,5 @@ def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",op
         with opener(req,timeout=300) as response: result=json.load(response)
         verdict=json.loads(result["message"]["content"])
         if type(verdict.get("accepted")) is not bool or not isinstance(verdict.get("feedback"),str):raise ValueError("Invalid visual review")
+        verdict["motion"]=metrics
         return verdict
