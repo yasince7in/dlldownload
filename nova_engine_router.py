@@ -41,6 +41,8 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
         if environment_memory and not scene.get("continuity",True):
             remembered=environment_memory.reference(scene)
             if remembered:source=remembered
+        if scene.get("original_reference"):
+            source=(character_references or {}).get(speaker) or reference
         name=upload_reference(engine,source) if source else None
         prompt=f'{scene["visual"]}. Camera: {scene["camera"]}. Lighting: {scene["lighting"]}'
         if scene.get("environment_anchor"):prompt+=". Preserve the same setting, decor and lighting described here: "+scene["environment_anchor"]
