@@ -54,6 +54,14 @@ def animate(spec, bpy):
         for item in spec["idle_tracks"]:
             idle.extend(idle_tracks(item["object"],item["blink"],item["breath"],item["duration"],item.get("seed",42),fps))
         end=max(end,animate_face(bpy,idle,fps))
+    if spec.get("emotion_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_emotion import emotion_tracks
+        from animation_face import animate_face
+        emotions=[]
+        for item in spec["emotion_tracks"]:
+            emotions.extend(emotion_tracks(item["object"],item["shapes"],item["cues"],fps))
+        end=max(end,animate_face(bpy,emotions,fps))
     if spec.get("face_tracks"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_face import animate_face
