@@ -30,6 +30,10 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_camera import configure_camera
         configure_camera(scene,bpy,spec["camera"])
+    if spec.get("materials"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_material import apply_materials
+        apply_materials(bpy,spec["materials"])
     scene.frame_end=end
     scene.frame_set(1)
     return end
