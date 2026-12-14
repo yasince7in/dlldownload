@@ -76,6 +76,14 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech,reference=environment.reference(scene) or (character_references or {}).get(scene.get('speaker')))
         finally:
             if resources:resources.release_language(review_model)
+        timing=verdict.get("speech") or {}
+        intervals=timing.get("speech_intervals",[])
+        timeline=timelines.get(scene["shot_index"])
+        if timeline and intervals:
+            timing["timing_metrics"]={"planned_start":timeline["cues"][0]["start"],"planned_end":timeline["duration"],"observed_start":min(s["start"] for s in intervals),"observed_end":max(s["end"] for s in intervals)}
+            metrics=timing["timing_metrics"]
+            metrics["start_offset"]=round(metrics["observed_start"]-metrics["planned_start"],3)
+            metrics["end_offset"]=round(metrics["observed_end"]-metrics["planned_end"],3)
         render_profile=getattr(generate,"last_render",None)
         checks=verdict.get("checks",{})
         from nova_visual_inspector import CHECKS
