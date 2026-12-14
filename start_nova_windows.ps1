@@ -9,7 +9,17 @@ for ($i=0; $i -lt 120; $i++) {
     if ($Process.HasExited) { throw "ComfyUI exited. Check console output." }
     try {
         $null = Invoke-RestMethod "http://127.0.0.1:8188/system_stats" -TimeoutSec 2
-        Start-Process "http://127.0.0.1:8188"
+        $Studio = Join-Path $PSScriptRoot "nova_studio.py"
+        $StudioProcess = Start-Process -FilePath $Py -ArgumentList ('"' + $Studio + '"') -PassThru
+        for ($j=0; $j -lt 30; $j++) {
+            if ($StudioProcess.HasExited) { throw "Nova Studio exited." }
+            try {
+                $null = Invoke-WebRequest "http://127.0.0.1:8765/" -UseBasicParsing -TimeoutSec 2
+                Start-Process "http://127.0.0.1:8765/"
+                return
+            } catch { Start-Sleep -Seconds 1 }
+        }
+        throw "Nova Studio startup timeout."
         return
     } catch { Start-Sleep -Seconds 2 }
 }
