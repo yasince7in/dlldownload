@@ -2,7 +2,7 @@
 import argparse
 import json
 import urllib.request
-def parse_outline(result, character, voice):
+def parse_outline(result, character, voice, cast=None):
     scenes = result.get("scenes") if isinstance(result,dict) else None
     if not isinstance(scenes,list) or not 1 <= len(scenes) <= 12:
         raise ValueError("Invalid scene count")
@@ -13,11 +13,15 @@ def parse_outline(result, character, voice):
         fields = {k:scene.get(k) for k in ("visual","dialogue","camera")}
         if not all(isinstance(v,str) and 0 < len(v.strip()) <= 4000 for v in fields.values()):
             raise ValueError("Invalid scene fields")
-        output.append({"id":i,"character":"default","prompt":f"Keep character consistent: {character}. Camera: {fields['camera']}. Scene: {fields['visual']}","dialogue":fields["dialogue"],"camera":fields["camera"]})
+        speaker = scene.get("character","default") if cast is None else scene.get("character")
+        if not isinstance(speaker,str) or (speaker not in cast if cast is not None else speaker != "default"):
+            raise ValueError("Unknown speaker")
+        appearance = cast[speaker]["appearance"] if cast is not None else character
+        output.append({"id":i,"character":speaker,"prompt":f"Keep character consistent: {appearance}. Camera: {fields['camera']}. Scene: {fields['visual']}","dialogue":fields["dialogue"],"camera":fields["camera"]})
     return {"version":2,"character":character,"voice":voice,"scenes":output}
 
 
-def generate(story, character, voice, model="qwen2.5:7b"):
+def generate(story, character, voice, model="qwen2.5:7b", cast=None):
     if not all(x.strip() for x in (story, character, voice, model)):
         raise ValueError("All inputs must be nonempty")
     payload = {
@@ -27,6 +31,11 @@ def generate(story, character, voice, model="qwen2.5:7b"):
             {"role": "user", "content": json.dumps({"story": story, "character": character, "voice": voice}, ensure_ascii=False)}
         ]
     }
+    if cast is not None:
+        if not isinstance(cast,dict) or not 1 <= len(cast) <= 32 or not all(isinstance(k,str) and k.strip() and isinstance(v,dict) and all(isinstance(v.get(field),str) and v[field].strip() for field in ("appearance","voice")) for k,v in cast.items()):
+            raise ValueError("Invalid cast")
+        payload["messages"][0]["content"] = "Create a cinematic Turkish story using only the supplied cast. Return JSON scenes (1 to 12), each with character (exact cast key), visual, camera, dialogue. Each shot has only one visible speaking character. Use alternating reaction shots for conversations. Preserve wardrobe, setting, voice and dialect. Dialogue is spoken Turkish only."
+        payload["messages"][1]["content"] = json.dumps({"story":story,"cast":cast},ensure_ascii=False)
     request = urllib.request.Request("http://127.0.0.1:11434/api/chat",
         data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -35,7 +44,7 @@ def generate(story, character, voice, model="qwen2.5:7b"):
     if len(raw) > 2_000_000:
         raise ValueError("Model response too large")
     result = json.loads(json.loads(raw)["message"]["content"])
-    return parse_outline(result, character, voice)
+    return parse_outline(result, character, voice, cast)
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
