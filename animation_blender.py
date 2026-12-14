@@ -117,6 +117,10 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_attachment import attach_props
         end=max(end,attach_props(bpy,spec["attachment_tracks"],fps))
+    if spec.get("handoff_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_handoff import apply_handoffs
+        end=max(end,apply_handoffs(bpy,spec["handoff_tracks"],fps))
     foot_tracks=list(spec.get("foot_ik_tracks",[]))
     if spec.get("auto_foot_tracks"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
