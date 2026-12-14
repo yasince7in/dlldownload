@@ -26,6 +26,33 @@ def graph(prompt,reference=None,width=640,height=384,frames=49,seed=42):
     node(12,"SaveVideo",video=video,filename_prefix="video/Nova",format="mp4",codec="h264")
     return g
 
+def compatible_graph(engine,workflow):
+    schema=engine.capabilities()
+    for item in workflow.values():
+        kind=item["class_type"]
+        if kind not in schema: raise ValueError("Missing node: "+kind)
+        inputs=schema[kind].get("input",{})
+        required=inputs.get("required",{})
+        allowed={**required,**inputs.get("optional",{})}
+        values=item["inputs"]
+        if kind=="SaveVideo" and "format.codec" in allowed:
+            values.pop("codec",None)
+            values["format.codec"]="auto"
+            values["format"]="auto"
+        for key in list(values):
+            if key not in allowed: raise ValueError(f"Unsupported input {kind}.{key}")
+        for key,definition in required.items():
+            if key not in values:
+                options=definition[1] if len(definition)>1 and isinstance(definition[1],dict) else {}
+                if "default" in options: values[key]=options["default"]
+                elif isinstance(definition[0],list) and definition[0]: values[key]=definition[0][0]
+                else: raise ValueError(f"Missing required input {kind}.{key}")
+        for key,value in values.items():
+            choices=allowed[key][0]
+            if isinstance(choices,list) and value not in choices:
+                raise ValueError(f"Unavailable option {kind}.{key}: {value}")
+    return workflow
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("prompt")
@@ -35,5 +62,5 @@ def main():
     a=p.parse_args()
     engine=VideoEngine(a.endpoint)
     reference=upload_reference(engine,a.reference) if a.reference else None
-    print(engine.generate(graph(a.prompt,reference),a.output,timeout=7200))
+    print(engine.generate(compatible_graph(engine,graph(a.prompt,reference)),a.output,timeout=7200))
 if __name__=="__main__": main()
