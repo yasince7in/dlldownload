@@ -20,8 +20,10 @@ def select_profiles(eligible,history,mode="balanced"):
         r=records.get(p,{})
         area=p[0]*p[1]
         if mode=="fast":return (unreliable(p),measured_time(p) if comparable else area,area)
-        if mode=="cinema":return (unreliable(p),-area)
+        reviewed=r.get("reviewed",0)
+        quality=(r.get("accepted",0)+3)/(reviewed+3) if reviewed>=3 else 1
+        if mode=="cinema":return (unreliable(p),-area*quality**2)
         rate=(r.get("rendered",0)+2)/(r.get("attempts",0)+2)
         cost=max(1,measured_time(p)/baseline)**0.5 if comparable else 1
-        return (unreliable(p),-area*rate/cost)
+        return (unreliable(p),-area*rate*quality**2/cost)
     return sorted(profiles,key=rank)
