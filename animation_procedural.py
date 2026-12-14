@@ -8,6 +8,13 @@ def envelope(kind,t):
         return math.sin(math.pi*t)**2
     if kind=="wave":
         return math.sin(4*math.pi*t)*math.sin(math.pi*t)**2
+    if kind in ("walk","run"):
+        return math.sin(2*math.pi*t)
+    if kind=="breath":
+        return (1-math.cos(2*math.pi*t))/2
+    if kind in ("sit","stand"):
+        s=t*t*(3-2*t)
+        return s if kind=="sit" else 1-s
     raise ValueError("Unknown gesture")
 
 def generate(bpy, spec, fps=30):
@@ -35,14 +42,19 @@ def generate(bpy, spec, fps=30):
         key=(bone.name,axis)
         if key in seen: raise ValueError("Duplicate channel")
         seen.add(key)
-        channels.append((bone.path_from_id("rotation_euler"),axis,amplitude))
+        phase=item.get("phase",0)
+        if not math.isfinite(phase) or not 0<=phase<=1:
+            raise ValueError("Invalid phase")
+        if phase and kind not in ("walk","run","breath"):
+            raise ValueError("Phase only supported for cyclic motion")
+        channels.append((bone.path_from_id("rotation_euler"),axis,amplitude,phase))
     if not channels: raise ValueError("No gesture channels")
     action=bpy.data.actions.new(name)
     action.use_fake_user=True
     frames=max(2,round(duration*fps))
-    for path,axis,amplitude in channels:
+    for path,axis,amplitude,phase in channels:
         curve=action.fcurves.new(data_path=path,index=axis)
         for i in range(frames+1):
-            point=curve.keyframe_points.insert(i+1,amplitude*envelope(kind,i/frames))
+            point=curve.keyframe_points.insert(i+1,amplitude*envelope(kind,i/frames+phase))
             point.interpolation="LINEAR"
     return action
