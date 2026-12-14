@@ -19,7 +19,7 @@ def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",op
     from nova_motion_review import inspect,warnings
     metrics=inspect(clip,ffmpeg,ffprobe)
     issues=warnings(metrics,scene)
-    if issues: return {"accepted":False,"feedback":"; ".join(issues),"motion":metrics}
+    if issues: return {"accepted":False,"feedback":"; ".join(issues),"motion":metrics,"failure_kind":"motion"}
     with tempfile.TemporaryDirectory() as tmp:
         images=[]
         for source,times in [(clip,[seconds*.1,seconds*.5,seconds*.9])]+([(previous,[duration(previous,ffprobe)*.9])] if previous else []):
