@@ -52,3 +52,29 @@ class ResumeTests(unittest.TestCase):
                 install_resumable(root,asset,lambda *a,**k:Response(data[:3]))
             install_resumable(root,asset,lambda *a,**k:Response(data))
             self.assertEqual((Path(root)/"model.bin").read_bytes(),data)
+
+    def test_retry_resumes_without_redownloading(self):
+        from nova_model_installer import install_with_retry
+        data=b"abcdef"
+        asset={"path":"model.bin","url":"https://example.org/model","size":6,"sha256":hashlib.sha256(data).hexdigest()}
+        calls=[]
+        waits=[]
+        def opener(req,**kwargs):
+            calls.append(req.get_header("Range"))
+            return Response(data[:3]) if len(calls)==1 else Response(data[3:],206,{"Content-Range":"bytes 3-5/6"})
+        with tempfile.TemporaryDirectory() as root:
+            install_with_retry(root,asset,opener,sleep=waits.append)
+            self.assertEqual(calls,[None,"bytes=3-"])
+            self.assertEqual(waits,[1])
+            self.assertEqual((Path(root)/"model.bin").read_bytes(),data)
+    def test_integrity_error_not_retried(self):
+        from nova_model_installer import install_with_retry
+        asset={"path":"model.bin","url":"https://example.org/model","size":3,"sha256":hashlib.sha256(b"abc").hexdigest()}
+        calls=[]
+        def opener(*args,**kwargs):
+            calls.append(1)
+            return Response(b"bad")
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ValueError):
+                install_with_retry(root,asset,opener,sleep=lambda _:None)
+            self.assertEqual(len(calls),1)
