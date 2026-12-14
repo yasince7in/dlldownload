@@ -1,0 +1,1 @@
+Run `python effect_synth.py effects.local` to create six basic WAV assets for the local effect director. Existing assets are preserved. These are mathematical noise and tone approximations, not realistic recordings or neural audio generation. Review and replace with licensed recordings when higher fidelity is needed. No network or external Python packages are required.
