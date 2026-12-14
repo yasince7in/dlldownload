@@ -26,8 +26,10 @@ class SpeechReviewer:
         if not 0<=threshold<=1:raise ValueError("Invalid threshold")
         expected=" ".join(line["text"] for line in dialogue)
         segments,_=self.model.transcribe(str(video),language=language,beam_size=5,vad_filter=True,condition_on_previous_text=False)
+        segments=list(segments)
         actual=" ".join(s.text.strip() for s in segments)
         result=compare(expected,actual)
+        result["speech_intervals"]=[{"start":round(float(s.start),3),"end":round(float(s.end),3),"text":s.text.strip()} for s in segments if hasattr(s,"start") and hasattr(s,"end")]
         result["accepted"]=result["word_error_rate"]<=threshold
         result["feedback"]="" if result["accepted"] else "Speech transcription differs from intended dialogue; verify pronunciation and regenerate audio."
         return result
