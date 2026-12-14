@@ -34,3 +34,26 @@ class LearningTest(unittest.TestCase):
             self.assertEqual(state["scenes"][0]["attempts"][1]["strategy"],"continuity")
             with sqlite3.connect(m.path) as db:
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM strategy_outcomes WHERE strategy='continuity' AND accepted=1").fetchone()[0],2)
+
+    def test_retry_diversity(self):
+        from nova_autopilot import run
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            m=Learning(Path(tmp)/"memory.db")
+            for _ in range(5):
+                m.record("wan","model","cinematic","identity","original",True)
+            calls=[]
+            def generate(scene,work,previous,feedback):
+                calls.append(dict(scene))
+                p=work/"clip.mp4";p.write_bytes(b"clip");return p
+            def review(*args):
+                return {"accepted":len(calls)==3,"feedback":"fix","checks":{"identity":"fail" if len(calls)<3 else "pass"}}
+            def assemble(clips,path):
+                path.write_bytes(b"film");return path
+            run({"scenes":[{}]},Path(tmp)/"film",generate,review,assemble,learning=m,review_model="model")
+            self.assertTrue(calls[1]["original_reference"])
+            self.assertFalse(calls[2]["original_reference"])
+            state=json.loads((Path(tmp)/"film"/"progress.json").read_text())
+            for attempt in state["scenes"][0]["attempts"]:
+                self.assertGreaterEqual(attempt["production_seconds"],0)
+                self.assertGreaterEqual(attempt["review_seconds"],0)
