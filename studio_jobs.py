@@ -45,6 +45,11 @@ class StudioJobs:
                         if type(pace) not in (int,float) or not math.isfinite(pace) or not 0.7<=pace<=1.4:
                             raise ValueError("Invalid speech pace")
                         item["pace"]=pace
+                    if "emotion" in scene:
+                        emotion=scene["emotion"]
+                        if emotion not in ("neutral","sad","calm","comic","excited","angry"):
+                            raise ValueError("Invalid scene emotion")
+                        item["emotion"]=emotion
                     clean.append(item)
                 template["scenes"] = clean
                 payload = json.dumps(template,sort_keys=True,ensure_ascii=False)
