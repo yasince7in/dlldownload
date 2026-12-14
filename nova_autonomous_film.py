@@ -76,6 +76,18 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech,reference=environment.reference(scene) or (character_references or {}).get(scene.get('speaker')))
         finally:
             if resources:resources.release_language(review_model)
+        render_profile=getattr(generate,"last_render",None)
+        checks=verdict.get("checks",{})
+        from nova_visual_inspector import CHECKS
+        if render_profile and set(checks)==set(CHECKS):
+            generate.last_render=None
+            if "fail" in checks.values() or all(v=="pass" for v in checks.values()):
+                try:
+                    hardware_memory,hardware,model,width,height=render_profile
+                    hardware_memory.record_quality(hardware,model,width,height,"fail" not in checks.values(),checks)
+                except Exception:
+                    import logging
+                    logging.getLogger(__name__).exception("Quality memory unavailable")
         if verdict["accepted"]:environment.remember(scene,clip)
         memory.record(scope(scene),review_model,scene,verdict)
         return verdict
