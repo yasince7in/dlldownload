@@ -18,4 +18,4 @@ jobs:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: python -m compileall -q nova_*.py animation_*.py
-      - run: python -m unittest test_nova_autopilot test_nova_smart_repair test_nova_scene_split test_nova_motion_review test_nova_audio_review test_nova_speech_review test_nova_integration test_nova_resume test_nova_character_director test_nova_cinematic test_nova_environment_memory test_nova_visual_inspector test_nova_smart_correction test_nova_adaptive_learning -v
+      - run: python -m unittest test_nova_autopilot test_nova_smart_repair test_nova_scene_split test_nova_motion_review test_nova_audio_review test_nova_speech_review test_nova_integration test_nova_resume test_nova_character_director test_nova_cinematic test_nova_environment_memory test_nova_visual_inspector test_nova_smart_correction test_nova_adaptive_learning test_nova_gpu_telemetry -v
