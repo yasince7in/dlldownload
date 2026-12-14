@@ -70,7 +70,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             raw_clips[scene["shot_index"]]=clip
             return attach(scene,clip,work,timelines[scene["shot_index"]])
         return clip
-    def remembered_review(scene,clip,previous):
+    def assess(scene,clip,previous):
         if resources:resources.release_video()
         try:
             verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech,reference=environment.reference(scene) or (character_references or {}).get(scene.get('speaker')))
@@ -95,6 +95,9 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
                 verdict["av_alignment"]={"status":"unknown","reason":type(exc).__name__}
         elif scene.get("dialogue"):
             verdict["av_alignment"]={"status":"unknown","reason":"Missing speech evidence or local landmark model"}
+        return verdict
+    def remembered_review(scene,clip,previous):
+        verdict=assess(scene,clip,previous)
         render_profile=getattr(generate,"last_render",None)
         checks=verdict.get("checks",{})
         from nova_visual_inspector import CHECKS
