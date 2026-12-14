@@ -62,6 +62,10 @@ def animate(spec, bpy):
         for item in spec["emotion_tracks"]:
             emotions.extend(emotion_tracks(item["object"],item["shapes"],item["cues"],fps))
         end=max(end,animate_face(bpy,emotions,fps))
+    if spec.get("gaze_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_gaze import apply_gaze
+        end=max(end,apply_gaze(bpy,spec["gaze_tracks"],fps))
     if spec.get("face_tracks"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_face import animate_face
