@@ -74,6 +74,10 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_physics import apply_physics
         apply_physics(scene,bpy,spec["physics"])
+    if spec.get("attachment_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_attachment import attach_props
+        end=max(end,attach_props(bpy,spec["attachment_tracks"],fps))
     scene.frame_end=end
     scene.frame_set(1)
     return end
