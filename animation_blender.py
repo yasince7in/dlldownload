@@ -1,0 +1,40 @@
+"""Run inside Blender with --background --python animation_blender.py -- manifest.json."""
+import json
+import sys
+from pathlib import Path
+
+def animate(spec, bpy):
+    fps=spec.get("fps",30)
+    if type(fps) is not int or not 1<=fps<=60: raise ValueError("Invalid fps")
+    scene=bpy.context.scene
+    scene.render.fps=fps
+    scene.frame_start=1
+    end=1
+    for track in spec["tracks"]:
+        obj=bpy.data.objects.get(track["object"])
+        if obj is None: raise ValueError("Unknown object: "+track["object"])
+        for key in track["keys"]:
+            frame=round(key["time"]*fps)+1
+            obj.location=key["position"]
+            obj.keyframe_insert(data_path="location",frame=frame)
+            if "rotation" in key:
+                obj.rotation_mode="XYZ"
+                obj.rotation_euler=key["rotation"]
+                obj.keyframe_insert(data_path="rotation_euler",frame=frame)
+            end=max(end,frame)
+    scene.frame_end=end
+    scene.frame_set(1)
+    return end
+
+def main():
+    import bpy
+    args=sys.argv[sys.argv.index("--")+1:]
+    spec=json.loads(Path(args[0]).read_text(encoding="utf-8"))
+    source=Path(spec["source"]).resolve(strict=True)
+    output=Path(spec["output"]).resolve()
+    if output.exists() or output.suffix!=".blend": raise ValueError("Output must be a new blend file")
+    bpy.ops.wm.open_mainfile(filepath=str(source))
+    animate(spec,bpy)
+    bpy.ops.wm.save_as_mainfile(filepath=str(output))
+
+if __name__=="__main__": main()
