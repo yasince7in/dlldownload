@@ -13,9 +13,10 @@ from nova_wan_generate import graph,compatible_graph
 ROOT=Path.home()/"NovaVideos"
 JOBS={}
 LOCK=threading.Lock()
-PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><h1>Nova Studio</h1><p>Yerel Wan 2.2 video üretimi</p><textarea id="prompt" placeholder="Sahneyi tarif et"></textarea><p><label>Karakter referansı (PNG): <input id="reference" type="file" accept="image/png"></label></p><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Video oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
+PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><h1>Nova Studio</h1><p>Yerel Wan 2.2 video üretimi</p><textarea id="prompt" placeholder="Sahneyi tarif et"></textarea><p><label>Karakter referansı (PNG): <input id="reference" type="file" accept="image/png"></label></p><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Video oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><h2>Video arşivi</h2><div id="archive"></div><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
 const go=document.querySelector('#go'),status=document.querySelector('#status'),video=document.querySelector('#video');
-go.onclick=async()=>{go.disabled=true;video.hidden=true;try{let file=document.querySelector('#reference').files[0];if(file&&file.size>8*1024*1024)throw Error('Görsel en fazla 8 MB olabilir');let reference=file?await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)}):null;let r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:document.querySelector('#prompt').value,quality:document.querySelector('#quality').value,reference})});let j=await r.json();if(!r.ok)throw Error(j.error);while(true){await new Promise(r=>setTimeout(r,2000));let s=await(await fetch('/jobs/'+j.id)).json();status.textContent=s.error||s.status;if(s.status==='Tamamlandı'){video.src='/video/'+j.id;video.hidden=false;break}if(s.status==='Hata')break}}catch(e){status.textContent=e.message}finally{go.disabled=false}};
+async function archive(){let items=await(await fetch('/archive')).json();let el=document.querySelector('#archive');el.replaceChildren();for(let item of items){let p=document.createElement('p'),a=document.createElement('a');a.href='/video/'+item.id;a.textContent=item.name;a.style.color='#b9aaff';a.download=item.id+'.mp4';p.append(a);el.append(p)}}archive().catch(()=>{});
+go.onclick=async()=>{go.disabled=true;video.hidden=true;try{let file=document.querySelector('#reference').files[0];if(file&&file.size>8*1024*1024)throw Error('Görsel en fazla 8 MB olabilir');let reference=file?await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)}):null;let r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:document.querySelector('#prompt').value,quality:document.querySelector('#quality').value,reference})});let j=await r.json();if(!r.ok)throw Error(j.error);while(true){await new Promise(r=>setTimeout(r,2000));let s=await(await fetch('/jobs/'+j.id)).json();status.textContent=s.error||s.status;if(s.status==='Tamamlandı'){video.src='/video/'+j.id;video.hidden=false;archive().catch(()=>{});break}if(s.status==='Hata')break}}catch(e){status.textContent=e.message}finally{go.disabled=false}};
 </script></html>"""
 
 def worker(job,prompt,quality,reference=None):
@@ -39,7 +40,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status);self.send_header("Content-Type",kind);self.send_header("Content-Length",str(len(data)));self.end_headers();self.wfile.write(data)
     def do_GET(self):
         if self.path=="/": return self.send(PAGE.encode(),kind="text/html; charset=utf-8")
+        if self.path=="/archive":
+            return self.send([{"id":p.stem,"name":p.name} for p in sorted(ROOT.glob("*.mp4"),key=lambda p:p.stat().st_mtime,reverse=True) if len(p.stem)==32 and all(ch in "0123456789abcdef" for ch in p.stem)])
         parts=self.path.split("/")
+        if len(parts)==3 and parts[1]=="video" and len(parts[2])==32 and all(ch in "0123456789abcdef" for ch in parts[2]):
+            path=ROOT/(parts[2]+".mp4")
+            if path.is_file():
+                with LOCK: active=JOBS.get(parts[2],{}).get("status")=="Üretiliyor"
+                if not active:
+                    self.send_response(200)
+                    self.send_header("Content-Type","video/mp4")
+                    self.send_header("Content-Length",str(path.stat().st_size))
+                    self.end_headers()
+                    with path.open("rb") as source:
+                        import shutil
+                        shutil.copyfileobj(source,self.wfile)
+                    return
         if len(parts)==3 and parts[2] in JOBS:
             job=parts[2]
             if parts[1]=="jobs":
