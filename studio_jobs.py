@@ -1,5 +1,6 @@
 """Run only an operator-configured local project; never accept executable paths from HTTP."""
 import json
+import math
 import hashlib
 import subprocess
 import sys
@@ -39,6 +40,11 @@ class StudioJobs:
                     if not isinstance(name,str) or name not in cast:
                         raise ValueError("Unknown character")
                     item["character"] = name
+                    if "pace" in scene:
+                        pace=scene["pace"]
+                        if type(pace) not in (int,float) or not math.isfinite(pace) or not 0.7<=pace<=1.4:
+                            raise ValueError("Invalid speech pace")
+                        item["pace"]=pace
                     clean.append(item)
                 template["scenes"] = clean
                 payload = json.dumps(template,sort_keys=True,ensure_ascii=False)
