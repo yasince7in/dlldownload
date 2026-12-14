@@ -84,6 +84,17 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             metrics=timing["timing_metrics"]
             metrics["start_offset"]=round(metrics["observed_start"]-metrics["planned_start"],3)
             metrics["end_offset"]=round(metrics["observed_end"]-metrics["planned_end"],3)
+        import os
+        landmark_model=os.environ.get("NOVA_FACE_LANDMARK_MODEL")
+        if intervals and landmark_model:
+            try:
+                from nova_face_landmarks import extract
+                from nova_av_alignment import measure
+                verdict["av_alignment"]=measure(extract(clip,landmark_model),[(s["start"],s["end"]) for s in intervals])
+            except Exception as exc:
+                verdict["av_alignment"]={"status":"unknown","reason":type(exc).__name__}
+        elif scene.get("dialogue"):
+            verdict["av_alignment"]={"status":"unknown","reason":"Missing speech evidence or local landmark model"}
         render_profile=getattr(generate,"last_render",None)
         checks=verdict.get("checks",{})
         from nova_visual_inspector import CHECKS
