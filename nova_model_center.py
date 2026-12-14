@@ -41,6 +41,7 @@ if __name__=="__main__":
     p.add_argument("comfy_root",type=Path)
     p.add_argument("--verify",action="store_true")
     p.add_argument("--install-wan",action="store_true")
+    p.add_argument("--resume-downloads",action="store_true")
     a=p.parse_args()
-    if a.install_wan:setup(a.comfy_root)
+    if a.install_wan:setup(a.comfy_root,resumable=a.resume_downloads)
     print(json.dumps(inventory(a.comfy_root,verify=a.verify),ensure_ascii=False,indent=2))
