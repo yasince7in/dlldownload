@@ -7,7 +7,7 @@ from nova_review import review
 from nova_autopilot import run
 from nova_audio_assembly import assemble
 
-def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper'):
+def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None):
     for scene in plan["scenes"]:
         if scene.get("dialogue") and not voices:raise ValueError("Voice profiles required")
         if not 1<=scene["seconds"]<=150:raise ValueError("Invalid scene duration")
@@ -34,6 +34,19 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             if scene["seconds"]>5:raise ValueError(f"Scene {i+1}: split dialogue into shorter scenes")
             timelines[id(scene)]=timeline
     engine=VideoEngine()
+    sync=None
+    if lipsync_config:
+        from nova_lipsync_local import configured_sync
+        sync=configured_sync(engine,lipsync_config)
+    raw_clips={}
+    def attach(scene,clip,work,timeline):
+        seconds=duration(clip)
+        if timeline['duration']>seconds:raise ValueError('Speech exceeds generated clip')
+        if sync:
+            if len(timeline['cues'])!=1:raise ValueError('Lip sync requires single speaker shot')
+            clip=sync(clip,Path(timeline['cues'][0]['file']),work/'synced.mp4')
+            if abs(duration(clip)-seconds)>.1:raise ValueError('Lip sync changed duration')
+        return mux(clip,work/'spoken.mp4',timeline['cues'],seconds)
     from nova_memory import Memory
     memory=Memory(memory_path or Path.home()/"NovaVideos"/"experience.sqlite3")
     generate=generator(engine,reference)
@@ -44,10 +57,8 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         guidance="; ".join(lessons)[:2000]
         clip=generate(scene,work,previous,(feedback+"; Prior reviewer suggestions, apply only if relevant: "+guidance) if guidance else feedback)
         if id(scene) in timelines:
-            timeline=timelines[id(scene)]
-            seconds=duration(clip)
-            if timeline["duration"]>seconds:raise ValueError("Speech exceeds generated clip")
-            return mux(clip,work/"spoken.mp4",timeline["cues"],seconds)
+            raw_clips[id(scene)]=clip
+            return attach(scene,clip,work,timelines[id(scene)])
         return clip
     def remembered_review(scene,clip,previous):
         verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech)
@@ -61,7 +72,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         if timeline["duration"]>seconds:
             return None
         timelines[id(scene)]=timeline
-        return mux(clip,work/"repaired.mp4",timeline["cues"],seconds)
+        return attach(scene,raw_clips[id(scene)],work,timeline)
     return run(plan,folder,remembered_generate,remembered_review,assemble,repair=repair)
 
 if __name__=="__main__":
@@ -73,5 +84,6 @@ if __name__=="__main__":
     p.add_argument("--voices",type=Path,help="JSON mapping character names to voice profile IDs")
     p.add_argument("--whisper-model",type=Path)
     p.add_argument("--piper",default="piper")
+    p.add_argument("--lipsync-config",type=Path)
     a=p.parse_args()
-    print(produce(json.loads(a.plan.read_text(encoding="utf-8")),a.folder,a.review_model,a.reference,voices=json.loads(a.voices.read_text(encoding="utf-8")) if a.voices else None,whisper_model=a.whisper_model,piper=a.piper))
+    print(produce(json.loads(a.plan.read_text(encoding="utf-8")),a.folder,a.review_model,a.reference,voices=json.loads(a.voices.read_text(encoding="utf-8")) if a.voices else None,whisper_model=a.whisper_model,piper=a.piper,lipsync_config=a.lipsync_config))
