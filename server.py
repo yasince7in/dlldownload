@@ -101,9 +101,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.json_reply(429, {"error": "Story planner busy"})
                     return
                 try:
-                    result = generate(*fields)
+                    cast = None
+                    if data.get("use_cast") is True:
+                        config = json.loads((ROOT / "project.local.json").read_text(encoding="utf-8"))
+                        cast = {name:{"appearance":entry["appearance"],"voice":entry["voice_description"]} for name,entry in config["characters"].items()}
+                    result = generate(*fields, cast=cast)
                     self.json_reply(200, result)
-                except (URLError, TimeoutError, ValueError, KeyError, TypeError):
+                except (URLError, TimeoutError, ValueError, KeyError, TypeError, OSError, AttributeError):
                     self.json_reply(503, {"error": "Local Ollama unavailable or invalid model response"})
                 finally:
                     AI_SLOT.release()
