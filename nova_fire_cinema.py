@@ -18,13 +18,24 @@ m=domain.modifiers.new("Gas simulation","FLUID");m.fluid_type="DOMAIN"
 d=m.domain_settings;d.domain_type="GAS";d.resolution_max=48 if quality=="preview" else 128
 d.cache_type="ALL";d.cache_directory=str(out/"cache");d.cache_frame_start=1;d.cache_frame_end=72
 d.use_noise=quality=="cinema"
+d.vorticity=0.35
+d.burning_rate=0.85
+d.flame_vorticity=0.65
 bpy.ops.mesh.primitive_uv_sphere_add(radius=.48,location=(0,0,.65))
 source=bpy.context.object;source.name="Fuel emitter"
 f=source.modifiers.new("Fuel","FLUID");f.fluid_type="FLOW";f.flow_settings.flow_type="BOTH";f.flow_settings.flow_behavior="INFLOW";source.hide_render=True
+f.flow_settings.fuel_amount=1.4
+f.flow_settings.smoke_color=(0.18,0.16,0.14)
+bpy.ops.object.effector_add(type="TURBULENCE",location=(0,0,1.6))
+turb=bpy.context.object;turb.field.strength=1.2;turb.field.size=0.7
+bpy.ops.object.effector_add(type="WIND",location=(-1,0,1))
+wind=bpy.context.object;wind.rotation_euler=(0,math.pi/2,0);wind.field.strength=0.35
 mat=bpy.data.materials.new("Fire and smoke");mat.use_nodes=True
 n=mat.node_tree.nodes;n.clear();v=n.new("ShaderNodeVolumePrincipled");o=n.new("ShaderNodeOutputMaterial")
 v.inputs["Density"].default_value=2.5;v.inputs["Blackbody Intensity"].default_value=3
 v.inputs["Temperature Attribute"].default_value="temperature"
+v.inputs["Blackbody Intensity"].default_value=3.5
+v.inputs["Color"].default_value=(0.23,0.20,0.17,1)
 mat.node_tree.links.new(v.outputs["Volume"],o.inputs["Volume"]);domain.data.materials.append(mat)
 floor=cube("Ground",(0,0,-.12),(8,8,.1))
 mat=bpy.data.materials.new("Charcoal");mat.diffuse_color=(.035,.028,.025,1);floor.data.materials.append(mat)
