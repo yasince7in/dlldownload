@@ -53,7 +53,16 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech)
         memory.record(scope(scene),review_model,scene,verdict)
         return verdict
-    return run(plan,folder,remembered_generate,remembered_review,assemble)
+    def repair(scene,work,clip,verdict):
+        if verdict.get("failure_kind") not in ("audio","speech") or not scene.get("dialogue"):
+            return None
+        timeline=build_dialogue(scene["dialogue"],profiles,work/"fresh_voice",piper=piper)
+        seconds=duration(clip)
+        if timeline["duration"]>seconds:
+            return None
+        timelines[id(scene)]=timeline
+        return mux(clip,work/"repaired.mp4",timeline["cues"],seconds)
+    return run(plan,folder,remembered_generate,remembered_review,assemble,repair=repair)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
