@@ -64,6 +64,8 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
             try:
                 memory=HardwareMemory(Path.home()/"NovaVideos"/"hardware.sqlite3")
                 history=memory.profiles(hardware,"wan2.2-ti2v-5b")
+                quality={(r["width"],r["height"]):r for r in memory.quality_profiles(hardware,"wan2.2-ti2v-5b")}
+                history=[{**r,**quality.get((r["width"],r["height"]),{})} for r in history]
             except Exception:
                 import logging
                 logging.getLogger(__name__).exception("Hardware memory unavailable")
