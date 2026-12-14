@@ -6,7 +6,7 @@ def archive(root):
     root=Path(root).resolve()
     result=[]
     for manifest in root.glob("**/*.json"):
-        if manifest.name not in ("progress.json","series.json","movie-mixed.json","movie-cinema.json","movie-mixed-cinema.json","series-mixed.json","series-cinema.json","series-mixed-cinema.json"):
+        if manifest.name not in ("progress.json","series.json","movie-mixed.json","movie-cinema.json","movie-mixed-cinema.json","series-mixed.json","series-cinema.json","series-mixed-cinema.json", "movie-effects.json","movie-effects-mixed.json","movie-effects-cinema.json","movie-effects-mixed-cinema.json","series-effects.json","series-effects-mixed.json","series-effects-cinema.json","series-effects-mixed-cinema.json"):
             continue
         if any(p.startswith("batch-") for p in manifest.relative_to(root).parts):
             continue
