@@ -6,6 +6,7 @@ if not args: raise SystemExit("Output directory required")
 out=Path(args[0]).resolve();out.mkdir(parents=True,exist_ok=True)
 quality=args[1] if len(args)>1 else "preview"
 if quality not in ("preview","cinema"):raise ValueError("Unknown quality")
+transparent="--alpha" in args[2:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s=bpy.context.scene;s.frame_start=1;s.frame_end=72;s.render.fps=24
 def cube(name,location,scale):
@@ -46,6 +47,9 @@ bpy.ops.object.light_add(type="AREA",location=(3,-4,5));light=bpy.context.object
 s.world=bpy.data.worlds.new("Dark studio");s.world.use_nodes=True;s.world.node_tree.nodes["Background"].inputs[0].default_value=(.025,.025,.025,1)
 s.render.engine="CYCLES";s.cycles.samples=16 if quality=="preview" else 96;s.cycles.use_denoising=True
 s.render.resolution_x=640 if quality=="preview" else 1920;s.render.resolution_y=360 if quality=="preview" else 1080;s.render.resolution_percentage=100
+s.render.film_transparent=transparent
+if transparent: floor.hide_render=True
+s.render.image_settings.color_mode="RGBA" if transparent else "RGB"
 s.render.image_settings.file_format="PNG";s.render.filepath=str(out/"frame_")
 bpy.ops.object.select_all(action="DESELECT");domain.select_set(True);bpy.context.view_layer.objects.active=domain
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"fire.blend"))
