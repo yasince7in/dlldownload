@@ -24,6 +24,7 @@ def produce_series(config, workspace, produce=run_project, assemble=assemble_mov
             batch=dict(config,scenes=scenes[start:start+100])
             batch.pop("soundtrack",None)
             batch.pop("cinema",None)
+            batch.pop("effects",None)
             result=produce(batch,root/f"batch-{start//100:05}")
             if result.get("completed") is not True:
                 return {"completed":False,"failed_batch":start//100,"detail":result}
