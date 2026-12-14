@@ -67,8 +67,10 @@ def animate(spec, bpy):
         for item in spec["gesture_tracks"]:
             gesture=plan_gestures(item["rig"],item["dialogue"],item["actions"],item.get("seed",42))
             if gesture["clips"]:
-                if any(t["rig"]==gesture["rig"] for t in rig_tracks):
-                    raise ValueError("Gesture track conflicts with existing rig motion")
+                gesture["layer"]="Gesture"
+                gesture["blend"]=item.get("blend","COMBINE")
+                if any(t["rig"]==gesture["rig"] and t.get("layer","Motion")=="Gesture" for t in rig_tracks):
+                    raise ValueError("Duplicate gesture layer")
                 rig_tracks.append(gesture)
     if rig_tracks:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
