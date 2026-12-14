@@ -12,15 +12,22 @@ from nova_ai_video import VideoEngine
 from nova_wan_generate import graph,compatible_graph
 
 ROOT=Path.home()/"NovaVideos"
+from nova_projects import Projects
+PROJECTS=Projects(ROOT/"projects")
 JOBS={}
 LOCK=threading.Lock()
-PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}.brand{font-weight:800;letter-spacing:3px}.local{color:#a6b6a8;font-size:12px}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-2px}#archive{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}#archive p{background:#202230;padding:16px;border-radius:12px;overflow-wrap:anywhere}body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><header><span class="brand">NOVA / STUDIO</span><span class="local">Yerel çalışma alanı</span></header><h1>Hayalindeki sahneyi oluştur.</h1><p>Film üretim stüdyosu · Yerel video motoru</p><textarea id="prompt" placeholder="Bir sahne hayal et… Karakter, ortam, hareket ve kamera açısını tarif et."></textarea><p><label>Karakter referansı (PNG): <input id="reference" type="file" accept="image/png"></label></p><p><label>Kamera: <select id="camera"><option value="static">Sabit</option><option value="orbit">Yörünge</option><option value="dolly_in">Yaklaşma</option><option value="dolly_out">Uzaklaşma</option><option value="tracking">Takip</option><option value="crane">Vinç</option><option value="pan">Panorama</option><option value="handheld">El kamerası</option><option value="product">Ürün çekimi</option><option value="fpv">Drone</option></select></label></p><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Sahne oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><h2>Video arşivi</h2><div id="archive"></div><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
+PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}.brand{font-weight:800;letter-spacing:3px}.local{color:#a6b6a8;font-size:12px}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-2px}#archive{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}#archive p{background:#202230;padding:16px;border-radius:12px;overflow-wrap:anywhere}body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><header><span class="brand">NOVA / STUDIO</span><span class="local">Yerel çalışma alanı</span></header><h1>Hayalindeki sahneyi oluştur.</h1><p>Film üretim stüdyosu · Yerel video motoru</p><section><input id="projectTitle" placeholder="Yeni film adı"><button id="newProject">Proje oluştur</button><select id="project"><option value="">Bağımsız video</option></select><div id="scenes"></div></section><textarea id="prompt" placeholder="Bir sahne hayal et… Karakter, ortam, hareket ve kamera açısını tarif et."></textarea><p><label>Karakter referansı (PNG): <input id="reference" type="file" accept="image/png"></label></p><p><label>Kamera: <select id="camera"><option value="static">Sabit</option><option value="orbit">Yörünge</option><option value="dolly_in">Yaklaşma</option><option value="dolly_out">Uzaklaşma</option><option value="tracking">Takip</option><option value="crane">Vinç</option><option value="pan">Panorama</option><option value="handheld">El kamerası</option><option value="product">Ürün çekimi</option><option value="fpv">Drone</option></select></label></p><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Sahne oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><h2>Video arşivi</h2><div id="archive"></div><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
 const go=document.querySelector('#go'),status=document.querySelector('#status'),video=document.querySelector('#video');
+async function projects(){let items=await(await fetch('/projects')).json(),el=document.querySelector('#project'),old=el.value;el.replaceChildren(new Option('Bağımsız video',''));for(let p of items)el.add(new Option(p.title,p.id));el.value=old;await scenes()}
+async function scenes(){let id=document.querySelector('#project').value,el=document.querySelector('#scenes');el.replaceChildren();if(!id)return;let p=await(await fetch('/projects/'+id)).json();for(let s of p.scenes){let row=document.createElement('p');row.textContent=s.prompt;for(let id of s.clips){let v=document.createElement('video');v.src='/video/'+id;v.controls=true;v.preload='metadata';row.append(v)}el.append(row)}}
+document.querySelector('#project').onchange=scenes;
+document.querySelector('#newProject').onclick=async()=>{try{let r=await fetch('/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:document.querySelector('#projectTitle').value})}),p=await r.json();if(!r.ok)throw Error(p.error);await projects();document.querySelector('#project').value=p.id;await scenes()}catch(e){status.textContent=e.message}};
+projects().catch(e=>status.textContent=e.message);
 async function archive(){let items=await(await fetch('/archive')).json();let el=document.querySelector('#archive');el.replaceChildren();for(let item of items){let p=document.createElement('p'),a=document.createElement('a');a.href='/video/'+item.id;let clip=document.createElement('video');clip.src='/video/'+item.id;clip.controls=true;clip.preload='metadata';p.append(clip);a.textContent='Videoyu indir';a.style.color='#b9aaff';a.download=item.id+'.mp4';p.append(a);el.append(p)}}archive().catch(()=>{});
-go.onclick=async()=>{go.disabled=true;video.hidden=true;try{let file=document.querySelector('#reference').files[0];if(file&&file.size>8*1024*1024)throw Error('Görsel en fazla 8 MB olabilir');let reference=file?await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)}):null;let r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:document.querySelector('#prompt').value,camera:document.querySelector('#camera').value,quality:document.querySelector('#quality').value,reference})});let j=await r.json();if(!r.ok)throw Error(j.error);while(true){await new Promise(r=>setTimeout(r,2000));let s=await(await fetch('/jobs/'+j.id)).json();status.textContent=s.error||s.status;if(s.status==='Tamamlandı'){video.src='/video/'+j.id;video.hidden=false;archive().catch(()=>{});break}if(s.status==='Hata')break}}catch(e){status.textContent=e.message}finally{go.disabled=false}};
+go.onclick=async()=>{go.disabled=true;video.hidden=true;try{let file=document.querySelector('#reference').files[0];if(file&&file.size>8*1024*1024)throw Error('Görsel en fazla 8 MB olabilir');let reference=file?await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)}):null;let r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:document.querySelector('#prompt').value,camera:document.querySelector('#camera').value,project:document.querySelector("#project").value,quality:document.querySelector('#quality').value,reference})});let j=await r.json();if(!r.ok)throw Error(j.error);while(true){await new Promise(r=>setTimeout(r,2000));let s=await(await fetch('/jobs/'+j.id)).json();status.textContent=s.error||s.status;if(s.status==='Tamamlandı'){video.src='/video/'+j.id;video.hidden=false;archive().catch(()=>{});scenes().catch(()=>{});break}if(s.status==='Hata')break}}catch(e){status.textContent=e.message}finally{go.disabled=false}};
 </script></html>"""
 
-def worker(job,prompt,quality,reference=None):
+def worker(job,prompt,quality,reference=None,project=None,scene=None):
     try:
         engine=VideoEngine()
         w,h,f=(384,256,17) if quality=="preview" else (640,384,49)
@@ -31,6 +38,7 @@ def worker(job,prompt,quality,reference=None):
                 path.write_bytes(reference)
                 name=upload_reference(engine,path)
             engine.generate(compatible_graph(engine,graph(prompt,reference=name,width=w,height=h,frames=f)),ROOT/(job+".mp4"),timeout=7200)
+        if project: PROJECTS.attach_clip(project,scene,job)
         with LOCK: JOBS[job]={"status":"Tamamlandı"}
     except Exception as exc:
         with LOCK: JOBS[job]={"status":"Hata","error":str(exc)}
@@ -41,6 +49,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status);self.send_header("Content-Type",kind);self.send_header("Content-Length",str(len(data)));self.end_headers();self.wfile.write(data)
     def do_GET(self):
         if self.path=="/": return self.send(PAGE.encode(),kind="text/html; charset=utf-8")
+        if self.path=="/projects": return self.send(PROJECTS.list())
+        if self.path.startswith("/projects/"):
+            try: return self.send(PROJECTS.load(self.path.split("/")[-1]))
+            except (ValueError,OSError): return self.send({"error":"Proje bulunamadı"},404)
         if self.path=="/archive":
             return self.send([{"id":p.stem,"name":p.name} for p in sorted(ROOT.glob("*.mp4"),key=lambda p:p.stat().st_mtime,reverse=True) if len(p.stem)==32 and all(ch in "0123456789abcdef" for ch in p.stem)])
         parts=self.path.split("/")
@@ -66,6 +78,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send((ROOT/(job+".mp4")).read_bytes(),kind="video/mp4")
         self.send({"error":"Bulunamadı"},404)
     def do_POST(self):
+        if self.path=="/projects" and self.headers.get("Origin")=="http://127.0.0.1:8765":
+            try:
+                size=int(self.headers.get("Content-Length",0))
+                if not 0<size<=4096: raise ValueError("Geçersiz istek")
+                return self.send(PROJECTS.create(json.loads(self.rfile.read(size))["title"]),201)
+            except (ValueError,KeyError,TypeError) as exc: return self.send({"error":str(exc)},400)
         if self.path!="/jobs" or self.headers.get("Origin")!="http://127.0.0.1:8765": return self.send({"error":"İstek reddedildi"},403)
         try:
             size=int(self.headers.get("Content-Length",0))
@@ -80,8 +98,12 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc: return self.send({"error":str(exc)},400)
         with LOCK:
             if any(j["status"]=="Üretiliyor" for j in JOBS.values()): return self.send({"error":"Üretim zaten devam ediyor"},409)
+            project=spec.get("project") or None;scene=None
+            if project:
+                try: scene=PROJECTS.add_scene(project,spec["prompt"],spec.get("camera","static"))["id"]
+                except (ValueError,OSError,TypeError) as exc: return self.send({"error":str(exc)},400)
             job=uuid.uuid4().hex;JOBS[job]={"status":"Üretiliyor"}
-        threading.Thread(target=worker,args=(job,prompt,quality,reference),daemon=True).start()
+        threading.Thread(target=worker,args=(job,prompt,quality,reference,project,scene),daemon=True).start()
         self.send({"id":job},202)
 
 if __name__=="__main__":
