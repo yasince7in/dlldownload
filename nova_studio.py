@@ -112,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not any(previous in s["clips"] for s in PROJECTS.load(project)["scenes"]) or not (ROOT/(previous+".mp4")).is_file(): raise ValueError("Kaynak video bulunamadı")
                 except (ValueError,OSError,TypeError) as exc: return self.send({"error":str(exc)},400)
             if project:
-                try: scene=PROJECTS.add_scene(project,spec["prompt"],spec.get("camera","static"))["id"]
+                try: scene=PROJECTS.add_scene(project,spec["prompt"],spec.get("camera","static"),previous=previous)["id"]
                 except (ValueError,OSError,TypeError) as exc: return self.send({"error":str(exc)},400)
             job=uuid.uuid4().hex;JOBS[job]={"status":"Üretiliyor"}
         threading.Thread(target=worker,args=(job,prompt,quality,reference,project,scene,previous),daemon=True).start()
