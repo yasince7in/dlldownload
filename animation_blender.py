@@ -61,6 +61,11 @@ def animate(spec, bpy):
                 if curve.data_path in ("location","rotation_euler"):
                     for point in curve.keyframe_points:
                         point.interpolation="LINEAR"
+    if spec.get("procedural_actions"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_procedural import generate
+        for item in spec["procedural_actions"]:
+            generate(bpy,item,fps)
     if spec.get("gesture_tracks"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_gesture import plan_gestures
