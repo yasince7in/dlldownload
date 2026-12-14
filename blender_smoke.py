@@ -62,6 +62,33 @@ def main():
     points=sample_bone(bpy,rig.name,"Lower",6,6)
     assert sum((a-b)**2 for a,b in zip(points[0],[5,5.2,-1.8]))<0.0025
     scene.frame_set(1)
+    # Verify local rotational transfer on differently oriented rest bones.
+    from animation_retarget import retarget_pose
+    from mathutils import Quaternion
+    import math
+    actors=[]
+    for name,tail in [("RetargetSource",(0,0,1)),("RetargetTarget",(0,1,0))]:
+        bpy.ops.object.armature_add(location=(8,8,0))
+        actor=bpy.context.object
+        actor.name=name
+        bpy.ops.object.mode_set(mode="EDIT")
+        bone=actor.data.edit_bones[0]
+        bone.name="Head"
+        bone.head=(0,0,0)
+        bone.tail=tail
+        bpy.ops.object.mode_set(mode="OBJECT")
+        actors.append(actor)
+    src,dst=actors
+    src.pose.bones["Head"].rotation_mode="QUATERNION"
+    src.pose.bones["Head"].rotation_quaternion=Quaternion((1,0,0),0.4)
+    bpy.context.view_layer.update()
+    assert retarget_pose(bpy,src.name,dst.name)==["head"]
+    bpy.context.view_layer.update()
+    def rest_delta(actor):
+        bone=actor.pose.bones["Head"]
+        rest=bone.bone.matrix_local.to_quaternion()
+        return rest @ bone.matrix_basis.to_quaternion() @ rest.inverted()
+    assert abs(rest_delta(src).dot(rest_delta(dst)))>0.9999
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 2
