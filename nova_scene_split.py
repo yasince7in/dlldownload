@@ -14,6 +14,7 @@ def split(plan,profiles,folder,piper="piper",builder=None):
             count=__import__("math").ceil(remaining/5)
             for j in range(count):
                 shot=deepcopy(scene);shot["seconds"]=remaining/count
+                shot["scene_group"]=i
                 if j:shot["continuity"]=True
                 result["scenes"].append(shot)
             continue
@@ -35,6 +36,7 @@ def split(plan,profiles,folder,piper="piper",builder=None):
                 shot=deepcopy(scene)
                 shot["dialogue"]=[cue]
                 shot["seconds"]=max(1,min(5,timeline["duration"]+.25))
+                shot["scene_group"]=i
                 shot["speaker"]=line["character"]
                 prior=result["scenes"][-1] if result["scenes"] else {}
                 shot["continuity"]=prior.get("speaker")==shot["speaker"] and (j>0 or k>1)
