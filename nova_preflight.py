@@ -6,6 +6,25 @@ import subprocess
 import sys
 from pathlib import Path
 
+def system_ram():
+    import os
+    try:
+        if platform.system()=="Windows":
+            import ctypes
+            class Memory(ctypes.Structure):
+                _fields_=[("length",ctypes.c_ulong),("load",ctypes.c_ulong)]+[(name,ctypes.c_ulonglong) for name in ("total","available","page_total","page_available","virtual_total","virtual_available","extended")]
+            info=Memory()
+            info.length=ctypes.sizeof(info)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(info)):
+                return int(info.total)
+        elif hasattr(os,"sysconf"):
+            pages=os.sysconf("SC_PHYS_PAGES")
+            size=os.sysconf("SC_PAGE_SIZE")
+            if pages>0 and size>0:return pages*size
+    except (OSError,ValueError,AttributeError):
+        pass
+    return None
+
 def inspect(root=None):
     root=Path(root or Path.home()).resolve()
     while not root.exists():root=root.parent
@@ -20,7 +39,7 @@ def inspect(root=None):
                 gpus.append({"name":name.strip(),"total_mib":int(total),"free_mib":int(free)})
         except (OSError,ValueError,subprocess.SubprocessError) as exc:
             error=type(exc).__name__
-    return {"platform":platform.system(),"python":platform.python_version(),"python_supported":sys.version_info>=(3,10),"disk_free_bytes":shutil.disk_usage(root).free,"tools":tools,"nvidia_gpus":gpus,"gpu_probe_error":error}
+    return {"ram_total_bytes":system_ram(),"platform":platform.system(),"python":platform.python_version(),"python_supported":sys.version_info>=(3,10),"disk_free_bytes":shutil.disk_usage(root).free,"tools":tools,"nvidia_gpus":gpus,"gpu_probe_error":error}
 
 if __name__=="__main__":
     print(json.dumps(inspect(),ensure_ascii=False,indent=2))
