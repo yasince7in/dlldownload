@@ -55,7 +55,9 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         return mux(clip,work/'spoken.mp4',timeline['cues'],seconds)
     from nova_memory import Memory
     memory=Memory(memory_path or Path.home()/"NovaVideos"/"experience.sqlite3")
-    generate=generator(engine,reference,auto_quality=True,character_references=character_references)
+    from nova_environment_memory import EnvironmentMemory
+    environment=EnvironmentMemory(folder/"environment_memory")
+    generate=generator(engine,reference,auto_quality=True,character_references=character_references,environment_memory=environment)
     def scope(scene):
         return "blender_fire" if scene.get("kind")=="fire_asset" else "wan"
     def remembered_generate(scene,work,previous,feedback):
@@ -72,6 +74,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech)
         finally:
             if resources:resources.release_language(review_model)
+        if verdict["accepted"]:environment.remember(scene,clip)
         memory.record(scope(scene),review_model,scene,verdict)
         return verdict
     def repair(scene,work,clip,verdict):
