@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 from nova import plan
+from studio_jobs import StudioJobs
 from hardware import inspect_hardware
 from local_setup import readiness
 from comfy_adapter import submit
@@ -13,6 +14,7 @@ from threading import BoundedSemaphore
 AI_SLOT = BoundedSemaphore(1)
 
 ROOT = Path(__file__).resolve().parent
+JOBS = StudioJobs(ROOT)
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self, status, data, content_type="application/json"):
@@ -36,6 +38,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.reply(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/production":
+            self.json_reply(200, JOBS.status())
         elif self.path == "/api/hardware":
             self.json_reply(200, inspect_hardware())
         elif self.path == "/api/readiness":
@@ -49,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             self.json_reply(403, {"error": "Host not allowed"})
             return
-        if self.path not in ("/api/plan", "/api/story", "/api/render", "/api/job"):
+        if self.path not in ("/api/plan", "/api/story", "/api/render", "/api/job", "/api/production/start"):
             self.json_reply(404, {"error": "Not found"})
             return
         if self.headers.get("Origin") not in (None, "http://127.0.0.1:8765"):
@@ -60,6 +64,12 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 65536:
                 raise ValueError("Invalid request size")
             data = json.loads(self.rfile.read(size))
+            if self.path == "/api/production/start":
+                try:
+                    self.json_reply(202, JOBS.start())
+                except (ValueError, RuntimeError, OSError) as exc:
+                    self.json_reply(409, {"error": str(exc)})
+                return
             if self.path in ("/api/render", "/api/job"):
                 try:
                     if self.path == "/api/job":
