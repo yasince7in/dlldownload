@@ -30,6 +30,7 @@ def trial(original, verdict, render, review):
     import shutil
     source=Path(original).resolve(strict=True)
     folder=Path(tempfile.mkdtemp(prefix="lip_trial_",dir=source.parent))
+    keep=False
     try:
         staged=folder/"source.mp4"
         candidate=folder/"candidate.mp4"
@@ -40,8 +41,9 @@ def trial(original, verdict, render, review):
         assessment=review(candidate)
         if prefer_candidate(verdict,assessment):
             staged.unlink()
+            keep=True
             return candidate,assessment
         return None
     finally:
-        if staged.exists():
+        if not keep:
             shutil.rmtree(folder,ignore_errors=True)
