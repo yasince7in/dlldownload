@@ -47,13 +47,19 @@ def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,res
                 work=Path(tempfile.mkdtemp(prefix=f"scene_{i:03d}_attempt_{attempt:02d}_",dir=folder))
                 previous=accepted[-1] if accepted else None
                 repaired=repair(scene,work,clip,verdict) if repair and verdict is not None else None
-                clip=Path(repaired if repaired is not None else generate(scene,work,previous,feedback))
+                retry_scene=scene
+                if verdict is not None and repaired is None:
+                    from nova_smart_correction import correction
+                    strategy=correction(verdict)
+                    retry_scene={**scene,"original_reference":strategy["original_reference"]}
+                    feedback=(feedback+" "+strategy["guidance"])[:4000]
+                clip=Path(repaired if repaired is not None else generate(retry_scene,work,previous,feedback))
                 if not clip.is_file() or clip.stat().st_size==0:raise RuntimeError("Missing generated clip")
                 verdict=review(scene,clip,accepted[-1] if accepted else None)
                 if type(verdict.get("accepted")) is not bool or not isinstance(verdict.get("feedback"),str):
                     raise ValueError("Invalid reviewer response")
                 feedback=verdict["feedback"][:4000]
-                record["attempts"].append({"clip":str(clip),"accepted":verdict["accepted"],"feedback":feedback,"repair":repaired is not None})
+                record["attempts"].append({"clip":str(clip),"accepted":verdict["accepted"],"feedback":feedback,"repair":repaired is not None,"checks":verdict.get("checks",{})})
                 save()
                 if verdict["accepted"]:
                     accepted.append(clip);break
