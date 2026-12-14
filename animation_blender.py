@@ -11,6 +11,7 @@ def animate(spec, bpy):
     scene.frame_start=1
     end=1
     tracks=list(spec.get("tracks",[]))
+    rig_tracks=list(spec.get("rig_tracks",[]))
     if spec.get("locomotion_tracks"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_locomotion import plan
@@ -20,6 +21,14 @@ def animate(spec, bpy):
                 raise ValueError("Conflicting object motion tracks")
             motion["track"]["linear"]=True
             tracks.append(motion["track"])
+            if item.get("gait"):
+                from animation_gait import gait_cycles
+                gait=item["gait"]
+                cycles=gait_cycles(motion,gait["stride"],gait["cycle_seconds"])
+                rig_tracks.append({"rig":item["object"],"clips":[
+                    {"action":gait["action"],"start":g["start"],
+                     "duration":g["duration"],"repeat":g["cycles"]}
+                    for g in cycles]})
     for track in tracks:
         obj=bpy.data.objects.get(track["object"])
         if obj is None: raise ValueError("Unknown object: "+track["object"])
@@ -38,10 +47,10 @@ def animate(spec, bpy):
                 if curve.data_path in ("location","rotation_euler"):
                     for point in curve.keyframe_points:
                         point.interpolation="LINEAR"
-    if spec.get("rig_tracks"):
+    if rig_tracks:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_rig import schedule
-        end=max(end,schedule(spec["rig_tracks"],bpy,fps))
+        end=max(end,schedule(rig_tracks,bpy,fps))
     if spec.get("camera"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_camera import configure_camera
