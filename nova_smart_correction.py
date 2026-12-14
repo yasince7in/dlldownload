@@ -10,7 +10,7 @@ def correction(verdict):
         ("artifacts","Simplify motion and avoid overlapping limbs or objects."),
         ("composition","Use a stable camera and clear subject framing.")):
         if key in failed:guidance.append(tip)
-    motion=verdict.get("motion") or {}
+    motion=(verdict.get("motion") or {}) if verdict.get("failure_kind")=="motion" else {}
     if motion.get("freeze_seconds",0)>=1:
         guidance.append("Maintain continuous subtle subject movement throughout the shot.")
     if motion.get("abrupt_changes_seconds"):
