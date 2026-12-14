@@ -30,11 +30,12 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
     plan=lock_environment(plan_dialogue(plan))
     timelines={}
     for i,scene in enumerate(plan["scenes"]):
+        scene["shot_index"]=i
         if scene.get("dialogue"):
             timeline=build_dialogue(scene["dialogue"],profiles,folder/"voice_cache"/str(i),piper=piper)
             scene["seconds"]=max(scene["seconds"],timeline["duration"]+.15)
             if scene["seconds"]>5:raise ValueError(f"Scene {i+1}: split dialogue into shorter scenes")
-            timelines[id(scene)]=timeline
+            timelines[scene["shot_index"]]=timeline
     engine=VideoEngine()
     resources=None
     if manage_resources:
@@ -64,9 +65,9 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         lessons=memory.lessons(scope(scene),review_model,scene.get("kind","cinematic"))
         guidance="; ".join(lessons)[:2000]
         clip=generate(scene,work,previous,(feedback+"; Prior reviewer suggestions, apply only if relevant: "+guidance) if guidance else feedback)
-        if id(scene) in timelines:
-            raw_clips[id(scene)]=clip
-            return attach(scene,clip,work,timelines[id(scene)])
+        if scene["shot_index"] in timelines:
+            raw_clips[scene["shot_index"]]=clip
+            return attach(scene,clip,work,timelines[scene["shot_index"]])
         return clip
     def remembered_review(scene,clip,previous):
         if resources:resources.release_video()
@@ -84,8 +85,8 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         seconds=duration(clip)
         if timeline["duration"]>seconds:
             return None
-        timelines[id(scene)]=timeline
-        return attach(scene,raw_clips[id(scene)],work,timeline)
+        timelines[scene["shot_index"]]=timeline
+        return attach(scene,raw_clips[scene["shot_index"]],work,timeline)
     return run(plan,folder,remembered_generate,remembered_review,assemble,repair=repair)
 
 if __name__=="__main__":
