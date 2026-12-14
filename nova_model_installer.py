@@ -48,3 +48,58 @@ def install(root,asset,opener=urlopen):
         return {"status":"installed","path":str(dest)}
     finally:
         if temp is not None: temp.unlink(missing_ok=True)
+
+
+def install_resumable(root,asset,opener=urlopen):
+    """Resume a pinned asset; publish only after complete hash verification."""
+    from urllib.request import Request
+    root=Path(root).resolve()
+    dest=(root/asset["path"]).resolve()
+    checksum=asset["sha256"].lower()
+    size=asset["size"]
+    url=asset["url"]
+    if root not in dest.parents or not re.fullmatch("[0-9a-f]{64}",checksum) or type(size) is not int or size<=0 or urlsplit(url).scheme!="https":
+        raise ValueError("Invalid asset metadata")
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    if dest.is_file() and dest.stat().st_size==size and digest(dest)==checksum:
+        return {"status":"cached","path":str(dest)}
+    part=dest.with_name(dest.name+"."+checksum+".part")
+    lock=part.with_suffix(".lock")
+    with lock.open("x"):
+        pass
+    try:
+        if part.is_symlink():raise ValueError("Unsafe partial file")
+        offset=part.stat().st_size if part.exists() else 0
+        if offset>size:
+            part.unlink()
+            offset=0
+        if shutil.disk_usage(dest.parent).free<size-offset+64*1024*1024:
+            raise OSError("Insufficient disk space")
+        if offset<size:
+            request=Request(url,headers={"Range":f"bytes={offset}-"} if offset else {})
+            with opener(request,timeout=60) as response:
+                if urlsplit(response.geturl()).scheme!="https":raise ValueError("Unsafe redirect")
+                status=response.getcode()
+                if offset and status==206:
+                    if response.headers.get("Content-Range")!=f"bytes {offset}-{size-1}/{size}":
+                        raise ValueError("Invalid resume range")
+                elif status==200:
+                    offset=0
+                    if shutil.disk_usage(dest.parent).free<size+64*1024*1024:raise OSError("Insufficient disk space")
+                else:raise ValueError("Unexpected download status")
+                with part.open("ab" if offset else "wb") as out:
+                    count=offset
+                    while True:
+                        block=response.read(1024*1024)
+                        if not block:break
+                        count+=len(block)
+                        if count>size:raise ValueError("Asset exceeds expected size")
+                        out.write(block)
+        if part.stat().st_size!=size:raise OSError("Incomplete download; partial retained")
+        if digest(part)!=checksum:
+            part.unlink()
+            raise ValueError("Model integrity check failed")
+        part.replace(dest)
+        return {"status":"installed","path":str(dest)}
+    finally:
+        lock.unlink(missing_ok=True)
