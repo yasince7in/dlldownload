@@ -1,5 +1,6 @@
 """Run a complete project with trusted local executable adapters."""
 import argparse
+import math
 import hashlib
 import json
 import subprocess
@@ -42,6 +43,12 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
     for scene in scenes:
         if scene.get("character","default") not in assets:
             raise ValueError("Unknown scene character")
+    def scene_pace(scene):
+        value=scene.get('pace',cast[scene.get('character','default')].get('pace',1.0))
+        if type(value) not in (int,float) or not math.isfinite(value) or not 0.7<=value<=1.4:
+            raise ValueError('Invalid scene speech pace')
+        return value
+    for scene in scenes: scene_pace(scene)
     options = {}
     if config.get("speech_model"):
         model = Path(config["speech_model"]).resolve(strict=True)
@@ -87,7 +94,9 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
             voice, reference = assets[scene.get("character","default")]
             def render(attempt, output):
                 subprocess.run([str(paths["render_engine"]), "--prompt", scene["prompt"], "--reference", str(reference), "--attempt", str(attempt), "--output", str(output)], check=True, timeout=7200)
-            report = produce(render, scene["dialogue"], voice, reference, paths["lip_engine"], paths["quality_engine"], config["thresholds"], target, **options)
+            scene_options=dict(options)
+            if scene_pace(scene)!=1.0: scene_options["pace"]=scene_pace(scene)
+            report = produce(render, scene["dialogue"], voice, reference, paths["lip_engine"], paths["quality_engine"], config["thresholds"], target, **scene_options)
             state["scenes"][key] = report
             if report.get("accepted") is not True:
                 save()
