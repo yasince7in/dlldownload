@@ -16,10 +16,13 @@ def profile(root,key):
         data[field]=str(path)
     return data
 
-def speak(video,output,text,voice,root,work,piper="piper"):
+def speak(video,output,text,voice,root,work,piper="piper",sync=None):
     settings=profile(root,voice)
     audio=synthesize(text,settings,Path(work)/"dialogue.wav",piper=piper)
     seconds=duration(video)
     if audio["duration"]>seconds:
         raise ValueError("Konuşma video süresini aşıyor; daha kısa diyalog veya uzun sahne seçin")
+    if sync is not None:
+        video=sync(video,Path(audio["file"]),Path(work)/"synced.mp4")
+        if abs(duration(video)-seconds)>0.1: raise ValueError("Dudak senkronu süreyi değiştirdi")
     return mux(video,output,[{"file":audio["file"],"start":0}],seconds)
