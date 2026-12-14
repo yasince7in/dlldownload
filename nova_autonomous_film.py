@@ -87,7 +87,9 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             return None
         timelines[scene["shot_index"]]=timeline
         return attach(scene,raw_clips[scene["shot_index"]],work,timeline)
-    return run(plan,folder,remembered_generate,remembered_review,assemble,repair=repair)
+    from nova_adaptive_learning import Learning
+    learning=Learning(memory.path)
+    return run(plan,folder,remembered_generate,remembered_review,assemble,repair=repair,learning=learning,review_model=review_model)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
