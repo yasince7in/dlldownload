@@ -7,7 +7,7 @@ from nova_review import review
 from nova_autopilot import run
 from nova_audio_assembly import assemble
 
-def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None):
+def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None,manage_resources=False):
     for scene in plan["scenes"]:
         if scene.get("dialogue") and not voices:raise ValueError("Voice profiles required")
         if not 1<=scene["seconds"]<=150:raise ValueError("Invalid scene duration")
@@ -34,6 +34,10 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             if scene["seconds"]>5:raise ValueError(f"Scene {i+1}: split dialogue into shorter scenes")
             timelines[id(scene)]=timeline
     engine=VideoEngine()
+    resources=None
+    if manage_resources:
+        from nova_resources import Resources
+        resources=Resources(engine)
     sync=None
     if lipsync_config:
         from nova_lipsync_local import configured_sync
@@ -61,7 +65,11 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
             return attach(scene,clip,work,timelines[id(scene)])
         return clip
     def remembered_review(scene,clip,previous):
-        verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech)
+        if resources:resources.release_video()
+        try:
+            verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech)
+        finally:
+            if resources:resources.release_language(review_model)
         memory.record(scope(scene),review_model,scene,verdict)
         return verdict
     def repair(scene,work,clip,verdict):
@@ -85,5 +93,6 @@ if __name__=="__main__":
     p.add_argument("--whisper-model",type=Path)
     p.add_argument("--piper",default="piper")
     p.add_argument("--lipsync-config",type=Path)
+    p.add_argument("--manage-resources",action="store_true")
     a=p.parse_args()
-    print(produce(json.loads(a.plan.read_text(encoding="utf-8")),a.folder,a.review_model,a.reference,voices=json.loads(a.voices.read_text(encoding="utf-8")) if a.voices else None,whisper_model=a.whisper_model,piper=a.piper,lipsync_config=a.lipsync_config))
+    print(produce(json.loads(a.plan.read_text(encoding="utf-8")),a.folder,a.review_model,a.reference,voices=json.loads(a.voices.read_text(encoding="utf-8")) if a.voices else None,whisper_model=a.whisper_model,piper=a.piper,lipsync_config=a.lipsync_config,manage_resources=a.manage_resources))
