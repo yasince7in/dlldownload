@@ -11,7 +11,7 @@ def route(scene,available):
     if not available.get("wan"):raise RuntimeError("Wan video engine unavailable")
     return "wan"
 
-def generator(engine,reference=None,blender="blender",width=640,height=384):
+def generator(engine,reference=None,blender="blender",width=640,height=384,auto_quality=False):
     from nova_wan_generate import graph,compatible_graph
     from nova_production import upload_reference
     from nova_scene_continuity import final_frame
@@ -38,6 +38,12 @@ def generator(engine,reference=None,blender="blender",width=640,height=384):
         name=upload_reference(engine,source) if source else None
         prompt=f'{scene["visual"]}. Camera: {scene["camera"]}. Lighting: {scene["lighting"]}'
         if feedback:prompt+=". Correct these defects: "+feedback
-        workflow=graph(prompt,reference=name,width=width,height=height,frames=frames,seed=secrets.randbits(32))
-        return engine.generate(compatible_graph(engine,workflow),work/"clip.mp4",timeout=7200)
+        seed=secrets.randbits(32)
+        def render(w,h):
+            workflow=graph(prompt,reference=name,width=w,height=h,frames=frames,seed=seed)
+            return engine.generate(compatible_graph(engine,workflow),work/"clip.mp4",timeout=7200)
+        if auto_quality:
+            from nova_gpu_manager import render_with_fallback
+            return render_with_fallback(render)
+        return render(width,height)
     return generate
