@@ -27,3 +27,10 @@ jobs:
           /tmp/blender-4.3.2-linux-x64/blender --version
       - name: Real animation and render test
         run: /tmp/blender-4.3.2-linux-x64/blender -b -t 2 --python-exit-code 1 --python blender_smoke.py
+      - name: Render cinematic MP4
+        run: /tmp/blender-4.3.2-linux-x64/blender -b -t 2 --python-exit-code 1 --python animation_cinematic_demo.py -- /tmp/nova-demo.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-cinematic-demo
+          path: /tmp/nova-demo.mp4
+          if-no-files-found: error
