@@ -66,7 +66,9 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if self.path == "/api/production/start":
                 try:
-                    self.json_reply(202, JOBS.start())
+                    if not isinstance(data, dict):
+                        raise ValueError("Expected JSON object")
+                    self.json_reply(202, JOBS.start(data.get("scenes")))
                 except (ValueError, RuntimeError, OSError) as exc:
                     self.json_reply(409, {"error": str(exc)})
                 return
