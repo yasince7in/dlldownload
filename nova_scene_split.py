@@ -35,7 +35,10 @@ def split(plan,profiles,folder,piper="piper",builder=None):
                 shot=deepcopy(scene)
                 shot["dialogue"]=[cue]
                 shot["seconds"]=max(1,min(5,timeline["duration"]+.25))
-                if j or k>1:shot["continuity"]=True
+                shot["speaker"]=line["character"]
+                prior=result["scenes"][-1] if result["scenes"] else {}
+                shot["continuity"]=prior.get("speaker")==shot["speaker"] and (j>0 or k>1)
+                shot["camera"]="Reverse-angle close-up of "+shot["speaker"] if not shot["continuity"] else "Continue the same speaker close-up"
                 result["scenes"].append(shot)
                 if len(result["scenes"])>30:raise ValueError("Production exceeds 30 shots")
     if not 1<=len(result["scenes"])<=30:raise ValueError("Invalid shot count")
