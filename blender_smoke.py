@@ -21,6 +21,19 @@ def main():
     assert abs(cube.location.x - 1) < 0.0001
     scene.frame_set(1)
     assert abs(cube.location.x) < 0.0001
+    cube.animation_data_clear()
+    end = animate({"fps": 24, "locomotion_tracks": [{
+        "object": cube.name, "waypoints": [[0,0,0],[0,2,0],[2,2,0]], "speed": 2
+    }]}, bpy)
+    assert end == 61
+    scene.frame_set(13)
+    assert abs(cube.location.y - 1) < 0.0001
+    scene.frame_set(31)
+    assert abs(cube.location.y - 2) < 0.0001
+    assert abs(cube.location.x) < 0.0001
+    scene.frame_set(61)
+    assert abs(cube.location.x - 2) < 0.0001
+    scene.frame_set(1)
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 2
