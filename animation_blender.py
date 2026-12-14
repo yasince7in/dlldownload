@@ -19,6 +19,20 @@ def animate(spec, bpy):
             motion=plan(item["object"],item["waypoints"],item.get("speed",1.4),fps)
             if any(t["object"]==item["object"] for t in tracks):
                 raise ValueError("Conflicting object motion tracks")
+            if item.get("terrain"):
+                from animation_adaptive_motion import adapt_track
+                from animation_terrain import ground_at
+                terrain=item["terrain"]
+                depsgraph=bpy.context.evaluated_depsgraph_get()
+                allowed=set(terrain["objects"])
+                def query(x,y):
+                    hit=ground_at(scene,depsgraph,x,y)
+                    return hit if hit and hit["object"] in allowed else None
+                motion["track"]=adapt_track(motion["track"],query,
+                    clearance=terrain.get("clearance",0),
+                    max_slope=terrain.get("max_slope",35),
+                    max_step=terrain.get("max_step",0.3),
+                    spacing=terrain.get("spacing",0.1))
             motion["track"]["linear"]=True
             tracks.append(motion["track"])
             if item.get("gait"):
