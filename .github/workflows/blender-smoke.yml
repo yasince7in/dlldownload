@@ -34,3 +34,12 @@ jobs:
           name: nova-cinematic-demo
           path: /tmp/nova-demo.mp4
           if-no-files-found: error
+      - name: Two character integration film
+        run: |
+          /tmp/blender-4.3.2-linux-x64/blender -b -t 2 --python-exit-code 1 --python animation_first_film.py -- /tmp/nova-first
+          ffprobe -v error -show_streams /tmp/nova-first/first-film.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-first-film
+          path: /tmp/nova-first/first-film.mp4
+          if-no-files-found: error
