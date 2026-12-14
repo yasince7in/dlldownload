@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.request import Request,urlopen
 from nova_spoken_film import duration
 
-def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",opener=urlopen):
+def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",opener=urlopen,speech_reviewer=None):
     seconds=duration(clip,ffprobe)
     if seconds<=0: return {"accepted":False,"feedback":"Empty video"}
     if "seconds" in scene and abs(seconds-scene["seconds"])>0.5:
@@ -12,6 +12,10 @@ def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",op
     audio=audio_inspect(clip,ffmpeg,ffprobe)
     audio_issues=audio_warnings(audio,scene)
     if audio_issues:return {"accepted":False,"feedback":"; ".join(audio_issues),"audio":audio}
+    speech=None
+    if scene.get("dialogue") and speech_reviewer is not None:
+        speech=speech_reviewer.review(clip,scene["dialogue"])
+        if not speech["accepted"]:return {"accepted":False,"feedback":speech["feedback"],"speech":speech}
     from nova_motion_review import inspect,warnings
     metrics=inspect(clip,ffmpeg,ffprobe)
     issues=warnings(metrics,scene)
@@ -29,6 +33,7 @@ def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",op
         with opener(req,timeout=300) as response: result=json.load(response)
         verdict=json.loads(result["message"]["content"])
         if type(verdict.get("accepted")) is not bool or not isinstance(verdict.get("feedback"),str):raise ValueError("Invalid visual review")
+        verdict["speech"]=speech
         verdict["audio"]=audio
         verdict["motion"]=metrics
         return verdict
