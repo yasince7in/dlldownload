@@ -7,11 +7,11 @@ from semantic_quality import evaluate_semantics
 from repair import repair_scene
 
 def produce_scene(render_clip, dialogue, voice_model, reference, lip_engine,
-                  quality_engine, thresholds, output, attempts=3, speech_check=None, face_check=None, voice_check=None):
+                  quality_engine, thresholds, output, attempts=3, speech_check=None, face_check=None, voice_check=None, pace=1.0):
     """render_clip(attempt, path) must generate a fresh video at path."""
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        audio = synthesize(dialogue, voice_model, root / "speech.wav")
+        audio = synthesize(dialogue, voice_model, root / "speech.wav", pace=pace) if pace != 1.0 else synthesize(dialogue, voice_model, root / "speech.wav")
         speech_report = speech_check(audio, dialogue) if speech_check else None
         if speech_report is not None and speech_report.get("dialogue_pass") is not True:
             return {"accepted": False, "speech": speech_report, "attempts": []}
