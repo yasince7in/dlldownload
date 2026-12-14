@@ -11,7 +11,7 @@ def route(scene,available):
     if not available.get("wan"):raise RuntimeError("Wan video engine unavailable")
     return "wan"
 
-def generator(engine,reference=None,blender="blender",width=640,height=384,auto_quality=False,character_references=None,environment_memory=None):
+def generator(engine,reference=None,blender="blender",width=640,height=384,auto_quality=False,character_references=None,environment_memory=None,quality_mode="balanced"):
     from nova_wan_generate import graph,compatible_graph
     from nova_production import upload_reference
     from nova_scene_continuity import final_frame
@@ -60,7 +60,13 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
             devices=detect()
             hardware=json.dumps([(d["name"],d["total_mib"]) for d in devices])
             if not devices:return render_with_fallback(render,devices=devices)
-            memory=HardwareMemory(Path.home()/"NovaVideos"/"hardware.sqlite3")
-            return render_with_fallback(render,devices=devices,observe=lambda event:memory.record(hardware,"wan2.2-ti2v-5b",event))
+            try:
+                memory=HardwareMemory(Path.home()/"NovaVideos"/"hardware.sqlite3")
+                history=memory.profiles(hardware,"wan2.2-ti2v-5b")
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Hardware memory unavailable")
+                return render_with_fallback(render,devices=devices,history=[],mode=quality_mode)
+            return render_with_fallback(render,devices=devices,history=history,mode=quality_mode,observe=lambda event:memory.record(hardware,"wan2.2-ti2v-5b",event))
         return render(width,height)
     return generate
