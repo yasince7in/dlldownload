@@ -10,7 +10,17 @@ def animate(spec, bpy):
     scene.render.fps=fps
     scene.frame_start=1
     end=1
-    for track in spec["tracks"]:
+    tracks=list(spec.get("tracks",[]))
+    if spec.get("locomotion_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_locomotion import plan
+        for item in spec["locomotion_tracks"]:
+            motion=plan(item["object"],item["waypoints"],item.get("speed",1.4),fps)
+            if any(t["object"]==item["object"] for t in tracks):
+                raise ValueError("Conflicting object motion tracks")
+            motion["track"]["linear"]=True
+            tracks.append(motion["track"])
+    for track in tracks:
         obj=bpy.data.objects.get(track["object"])
         if obj is None: raise ValueError("Unknown object: "+track["object"])
         for key in track["keys"]:
@@ -22,6 +32,12 @@ def animate(spec, bpy):
                 obj.rotation_euler=key["rotation"]
                 obj.keyframe_insert(data_path="rotation_euler",frame=frame)
             end=max(end,frame)
+        if track.get("linear"):
+            action=obj.animation_data.action
+            for curve in action.fcurves:
+                if curve.data_path in ("location","rotation_euler"):
+                    for point in curve.keyframe_points:
+                        point.interpolation="LINEAR"
     if spec.get("rig_tracks"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_rig import schedule
