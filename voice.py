@@ -1,5 +1,7 @@
 """Synthesize speech with an installed Piper executable and local voice model."""
 import argparse
+import re
+from speech_pauses import join_segments
 import math
 import os
 import tempfile
@@ -8,7 +10,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-def synthesize(text, model, output, pace=1.0):
+def _synthesize(text, model, output, pace=1.0):
     if not math.isfinite(pace) or not 0.7<=pace<=1.4:
         raise ValueError('Invalid speech pace')
     if not text.strip():
@@ -34,6 +36,22 @@ def synthesize(text, model, output, pace=1.0):
             if w.getnframes()==0: raise ValueError("Empty speech output")
         os.link(stage,output)
     return output
+
+def synthesize(text, model, output, pace=1.0):
+    parts=[p.strip() for p in re.split(r"…+|\\.{3,}",text) if p.strip()]
+    if len(parts)<=1:
+        return _synthesize(text,model,output,pace)
+    if len(parts)>100: raise ValueError("Too many speech segments")
+    output=Path(output).resolve()
+    if output.exists(): raise FileExistsError(output)
+    if output.suffix.lower()!=".wav": raise ValueError("Output must be WAV")
+    with tempfile.TemporaryDirectory(dir=output.parent) as d:
+        segments=[]
+        for i,part in enumerate(parts):
+            path=Path(d)/f"segment-{i}.wav"
+            _synthesize(part,model,path,pace)
+            segments.append((path,0.35 if i<len(parts)-1 else 0))
+        return join_segments(segments,output)
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
