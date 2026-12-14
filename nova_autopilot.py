@@ -76,7 +76,7 @@ def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,res
                     raise ValueError("Invalid reviewer response")
                 if decision:learning.record(*decision,verdict["accepted"])
                 feedback=verdict["feedback"][:4000]
-                record["attempts"].append({"clip":str(clip),"accepted":verdict["accepted"],"feedback":feedback,"repair":repaired is not None,"checks":verdict.get("checks",{}),"quality_metrics":{k:verdict[k] for k in ("motion","audio","speech","failure_kind") if k in verdict},"strategy":decision[-1] if decision else None,"production_seconds":round(generated-started,3),"review_seconds":round(reviewed-generated,3)})
+                record["attempts"].append({"clip":str(clip),"accepted":verdict["accepted"],"feedback":feedback,"repair":repaired is not None,"checks":verdict.get("checks",{}),"quality_metrics":{k:verdict[k] for k in ("motion","audio","speech","failure_kind","av_alignment") if k in verdict},"strategy":decision[-1] if decision else None,"production_seconds":round(generated-started,3),"review_seconds":round(reviewed-generated,3)})
                 save()
                 if verdict["accepted"]:
                     accepted.append(clip);break
