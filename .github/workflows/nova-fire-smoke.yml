@@ -1,0 +1,20 @@
+name: Nova Fire Render
+on:
+  workflow_dispatch:
+jobs:
+  fire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y blender ffmpeg
+      - run: python nova_fire_render.py output/fire.mp4 --quality preview
+      - run: ffprobe -v error -show_streams output/fire.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nova-fire-render
+          path: |
+            output/fire.mp4
+            output/**/render.log
+            output/**/frame_0036.png
