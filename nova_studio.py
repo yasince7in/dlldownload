@@ -144,6 +144,13 @@ class Handler(BaseHTTPRequestHandler):
                 loaded=[CAST.load(key) for key in ids]
                 cast=[item[0] for item in loaded];reference=[item[1] for item in loaded]
                 if len({p["name"] for p in cast})!=len(cast):raise ValueError("Karakter adları benzersiz olmalı")
+                if type(spec.get("experimental_lip_repair",False)) is not bool:raise ValueError("Geçersiz onarım ayarı")
+                if spec.get("experimental_lip_repair"):
+                    import os,importlib.util
+                    if not spec.get("lip_sync"):raise ValueError("Onarım için dudak senkronizasyonunu açın")
+                    landmark=os.environ.get("NOVA_FACE_LANDMARK_MODEL")
+                    if not landmark or not Path(landmark).is_file():raise ValueError("Yerel yüz modeli gerekli: NOVA_FACE_LANDMARK_MODEL")
+                    if any(importlib.util.find_spec(m) is None for m in ("mediapipe","cv2")):raise ValueError("MediaPipe ve OpenCV gerekli")
                 if spec.get("lip_sync") and not (ROOT/"lipsync.json").is_file():raise ValueError("Lip sync yapılandırması gerekli")
             except (ValueError,KeyError,TypeError,OSError) as exc:return self.send({"error":str(exc)},400)
             with LOCK:
