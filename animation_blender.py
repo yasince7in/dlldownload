@@ -38,6 +38,14 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_lighting import apply_lighting
         apply_lighting(bpy,spec["lighting"])
+    if spec.get("speech_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_viseme import compile_visemes
+        from animation_face import animate_face
+        mouth=[]
+        for speech in spec["speech_tracks"]:
+            mouth.extend(compile_visemes(speech["phonemes"],speech["object"],speech["shapes"],fps))
+        end=max(end,animate_face(bpy,mouth,fps))
     if spec.get("face_tracks"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_face import animate_face
