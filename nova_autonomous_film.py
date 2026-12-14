@@ -7,7 +7,7 @@ from nova_review import review
 from nova_autopilot import run
 from nova_audio_assembly import assemble
 
-def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None,manage_resources=False):
+def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None,manage_resources=False,character_references=None):
     for scene in plan["scenes"]:
         if scene.get("dialogue") and not voices:raise ValueError("Voice profiles required")
         if not 1<=scene["seconds"]<=150:raise ValueError("Invalid scene duration")
@@ -53,7 +53,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         return mux(clip,work/'spoken.mp4',timeline['cues'],seconds)
     from nova_memory import Memory
     memory=Memory(memory_path or Path.home()/"NovaVideos"/"experience.sqlite3")
-    generate=generator(engine,reference,auto_quality=True)
+    generate=generator(engine,reference,auto_quality=True,character_references=character_references)
     def scope(scene):
         return "blender_fire" if scene.get("kind")=="fire_asset" else "wan"
     def remembered_generate(scene,work,previous,feedback):
