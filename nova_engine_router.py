@@ -11,7 +11,7 @@ def route(scene,available):
     if not available.get("wan"):raise RuntimeError("Wan video engine unavailable")
     return "wan"
 
-def generator(engine,reference=None,blender="blender",width=640,height=384,auto_quality=False,character_references=None):
+def generator(engine,reference=None,blender="blender",width=640,height=384,auto_quality=False,character_references=None,environment_memory=None):
     from nova_wan_generate import graph,compatible_graph
     from nova_production import upload_reference
     from nova_scene_continuity import final_frame
@@ -38,6 +38,9 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
         if previous and scene.get("continuity",True):
             source=work/"previous.png"
             final_frame(previous,source)
+        if environment_memory and not scene.get("continuity",True):
+            remembered=environment_memory.reference(scene)
+            if remembered:source=remembered
         name=upload_reference(engine,source) if source else None
         prompt=f'{scene["visual"]}. Camera: {scene["camera"]}. Lighting: {scene["lighting"]}'
         if scene.get("environment_anchor"):prompt+=". Preserve the same setting, decor and lighting described here: "+scene["environment_anchor"]
