@@ -34,6 +34,14 @@ jobs:
           name: nova-cinematic-demo
           path: /tmp/nova-demo.mp4
           if-no-files-found: error
+      - name: Install and verify FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
       - name: Two character integration film
         run: |
           /tmp/blender-4.3.2-linux-x64/blender -b -t 2 --python-exit-code 1 --python animation_first_film.py -- /tmp/nova-first
