@@ -46,6 +46,14 @@ def animate(spec, bpy):
         for speech in spec["speech_tracks"]:
             mouth.extend(compile_visemes(speech["phonemes"],speech["object"],speech["shapes"],fps))
         end=max(end,animate_face(bpy,mouth,fps))
+    if spec.get("idle_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_behavior import idle_tracks
+        from animation_face import animate_face
+        idle=[]
+        for item in spec["idle_tracks"]:
+            idle.extend(idle_tracks(item["object"],item["blink"],item["breath"],item["duration"],item.get("seed",42),fps))
+        end=max(end,animate_face(bpy,idle,fps))
     if spec.get("face_tracks"):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_face import animate_face
