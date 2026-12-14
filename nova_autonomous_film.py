@@ -7,7 +7,7 @@ from nova_review import review
 from nova_autopilot import run
 from nova_audio_assembly import assemble
 
-def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None,manage_resources=False,character_references=None,quality_mode="balanced",experimental_lip_repair=False):
+def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None,manage_resources=False,character_references=None,quality_mode="balanced",experimental_lip_repair=None):
     if quality_mode not in ("fast","balanced","cinema"):raise ValueError("Unknown quality mode")
     for scene in plan["scenes"]:
         if scene.get("dialogue") and not voices:raise ValueError("Voice profiles required")
@@ -100,7 +100,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         verdict=assess(scene,clip,previous)
         import os
         timeline=timelines.get(scene["shot_index"])
-        if (experimental_lip_repair or os.environ.get("NOVA_EXPERIMENTAL_LIP_REPAIR")=="1") and sync and timeline and len(timeline["cues"])==1 and verdict.get("accepted"):
+        if (experimental_lip_repair if experimental_lip_repair is not None else os.environ.get("NOVA_EXPERIMENTAL_LIP_REPAIR")=="1") and sync and timeline and len(timeline["cues"])==1 and verdict.get("accepted"):
             from nova_lip_repair import score,trial
             baseline=score(verdict.get("av_alignment",{}))
             if baseline is not None and baseline<0.2:
