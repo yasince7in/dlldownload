@@ -1,0 +1,36 @@
+import hashlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from nova_model_installer import install_resumable
+
+class Response(io.BytesIO):
+    def __init__(self,data,status=200,headers=None):
+        super().__init__(data)
+        self.status=status
+        self.headers=headers or {}
+    def getcode(self):return self.status
+    def geturl(self):return "https://example.org/model"
+
+class ResumeTests(unittest.TestCase):
+    def test_resume(self):
+        data=b"abcdef"
+        asset={"path":"model.bin","url":"https://example.org/model","size":len(data),"sha256":hashlib.sha256(data).hexdigest()}
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(OSError):
+                install_resumable(root,asset,lambda *a,**k:Response(data[:3]))
+            def resume(req,**kwargs):
+                self.assertEqual(req.get_header("Range"),"bytes=3-")
+                return Response(data[3:],206,{"Content-Range":"bytes 3-5/6"})
+            install_resumable(root,asset,resume)
+            self.assertEqual((Path(root)/"model.bin").read_bytes(),data)
+    def test_bad_hash_preserves_original(self):
+        asset={"path":"model.bin","url":"https://example.org/model","size":3,"sha256":hashlib.sha256(b"abc").hexdigest()}
+        with tempfile.TemporaryDirectory() as root:
+            dest=Path(root)/"model.bin"
+            dest.write_bytes(b"old")
+            with self.assertRaises(ValueError):
+                install_resumable(root,asset,lambda *a,**k:Response(b"bad"))
+            self.assertEqual(dest.read_bytes(),b"old")
+            self.assertFalse(list(Path(root).glob("*.part")))
