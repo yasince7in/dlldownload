@@ -2,6 +2,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
+import re
 from nova import plan
 from studio_jobs import StudioJobs
 from hardware import inspect_hardware
@@ -39,6 +40,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.reply(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/movie":
+            self.movie_reply()
         elif self.path == "/api/production":
             self.json_reply(200, JOBS.status())
         elif self.path == "/api/hardware":
@@ -49,6 +52,44 @@ class Handler(BaseHTTPRequestHandler):
             self.json_reply(200, {"status": "ok", "service": "nova"})
         else:
             self.json_reply(404, {"error": "Not found"})
+
+    def movie_reply(self):
+        path = JOBS.movie()
+        if path is None:
+            self.json_reply(404, {"error":"No completed movie"})
+            return
+        with path.open("rb") as f:
+            size = path.stat().st_size
+            start, end = 0, size-1
+            value = self.headers.get("Range")
+            if value:
+                match = re.fullmatch(r"bytes=(\d+)-(\d*)",value)
+                if match:
+                    start = int(match[1])
+                    end = min(int(match[2]),size-1) if match[2] else size-1
+                if not match or start > end or start >= size:
+                    self.send_response(416)
+                    self.send_header("Content-Range",f"bytes */{size}")
+                    self.end_headers()
+                    return
+            self.send_response(206 if value else 200)
+            self.send_header("Content-Type","video/mp4")
+            self.send_header("Accept-Ranges","bytes")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Length",str(end-start+1))
+            if value:
+                self.send_header("Content-Range",f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            f.seek(start)
+            remaining=end-start+1
+            try:
+                while remaining:
+                    chunk=f.read(min(remaining,65536))
+                    if not chunk: break
+                    self.wfile.write(chunk)
+                    remaining-=len(chunk)
+            except (BrokenPipeError,ConnectionResetError):
+                pass
 
     def do_POST(self):
         if not self.valid_host():
