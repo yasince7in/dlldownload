@@ -72,3 +72,18 @@ class StudioJobs:
                 except (ValueError,OSError,AttributeError):
                     continue
             return {"state":state,"exit_code":code,"approved":approved,"recorded":recorded,"series":self.series}
+
+    def movie(self):
+        with self.lock:
+            if self.process is None or self.process.poll() != 0:
+                return None
+            roots = list(self.workspace.glob("*/series.json")) if self.series else [self.workspace/"progress.json"]
+            if len(roots) != 1:
+                return None
+            base = roots[0].parent
+            stem = "series" if self.series else "movie"
+            for suffix in ("-mixed-cinema","-cinema","-mixed",""):
+                path = base/(stem+suffix+".mp4")
+                if path.is_file() and path.resolve().is_relative_to(self.workspace.resolve()):
+                    return path.resolve()
+            return None
