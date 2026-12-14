@@ -54,6 +54,13 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
             return engine.generate(compatible_graph(engine,workflow),work/"clip.mp4",timeout=7200)
         if auto_quality:
             from nova_gpu_manager import render_with_fallback
-            return render_with_fallback(render)
+            from nova_gpu import detect
+            from nova_hardware_memory import HardwareMemory
+            import json
+            devices=detect()
+            hardware=json.dumps([(d["name"],d["total_mib"]) for d in devices])
+            if not devices:return render_with_fallback(render,devices=devices)
+            memory=HardwareMemory(Path.home()/"NovaVideos"/"hardware.sqlite3")
+            return render_with_fallback(render,devices=devices,observe=lambda event:memory.record(hardware,"wan2.2-ti2v-5b",event))
         return render(width,height)
     return generate
