@@ -8,8 +8,8 @@ def configured_sync(engine, config_path):
     config=json.loads(Path(config_path).read_text(encoding="utf-8"))
     root=Path(config["comfy_input"]).resolve(strict=True)
     if not root.is_dir():raise ValueError("ComfyUI input folder required")
-    folder=root/("nova_sync_"+uuid.uuid4().hex)
     def run(video,audio,output):
+        folder=root/("nova_sync_"+uuid.uuid4().hex)
         folder.mkdir()
         def stage(path):
             path=Path(path)
