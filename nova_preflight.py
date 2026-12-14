@@ -25,6 +25,13 @@ def system_ram():
         pass
     return None
 
+def recommend(gpus):
+    from nova_gpu_manager import candidates
+    if not gpus:
+        return {"status":"unknown","profiles":[],"reason":"No NVIDIA GPU detected"}
+    profiles=candidates(gpus)
+    return {"status":"estimated","profiles":[{"width":w,"height":h} for w,h in profiles],"requires_render_test":True}
+
 def inspect(root=None):
     root=Path(root or Path.home()).resolve()
     while not root.exists():root=root.parent
@@ -39,7 +46,7 @@ def inspect(root=None):
                 gpus.append({"name":name.strip(),"total_mib":int(total),"free_mib":int(free)})
         except (OSError,ValueError,subprocess.SubprocessError) as exc:
             error=type(exc).__name__
-    return {"ram_total_bytes":system_ram(),"platform":platform.system(),"python":platform.python_version(),"python_supported":sys.version_info>=(3,10),"disk_free_bytes":shutil.disk_usage(root).free,"tools":tools,"nvidia_gpus":gpus,"gpu_probe_error":error}
+    return {"ram_total_bytes":system_ram(),"platform":platform.system(),"python":platform.python_version(),"python_supported":sys.version_info>=(3,10),"disk_free_bytes":shutil.disk_usage(root).free,"tools":tools,"nvidia_gpus":gpus,"production_recommendation":recommend(gpus),"gpu_probe_error":error}
 
 if __name__=="__main__":
     print(json.dumps(inspect(),ensure_ascii=False,indent=2))
