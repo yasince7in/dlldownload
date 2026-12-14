@@ -70,6 +70,10 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_face import animate_face
         end=max(end,animate_face(bpy,spec["face_tracks"],fps))
+    if spec.get("physics"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_physics import apply_physics
+        apply_physics(scene,bpy,spec["physics"])
     scene.frame_end=end
     scene.frame_set(1)
     return end
