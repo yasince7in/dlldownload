@@ -22,6 +22,7 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
     except (OSError,ValueError,RuntimeError):
         pass
     def generate(scene,work,previous,feedback):
+        generate.last_render=None
         work=Path(work)
         selected=route(scene,available)
         if selected=="blender_fire":
@@ -67,6 +68,11 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
                 import logging
                 logging.getLogger(__name__).exception("Hardware memory unavailable")
                 return render_with_fallback(render,devices=devices,history=[],mode=quality_mode)
-            return render_with_fallback(render,devices=devices,history=history,mode=quality_mode,observe=lambda event:memory.record(hardware,"wan2.2-ti2v-5b",event))
+            def observe(event):
+                if event["outcome"]=="rendered":
+                    generate.last_render=(memory,hardware,"wan2.2-ti2v-5b",event["width"],event["height"])
+                memory.record(hardware,"wan2.2-ti2v-5b",event)
+            return render_with_fallback(render,devices=devices,history=history,mode=quality_mode,observe=observe)
         return render(width,height)
+    generate.last_render=None
     return generate
