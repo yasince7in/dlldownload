@@ -10,10 +10,14 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("output")
     parser.add_argument("--quality",choices=["preview","720p","1080p"],default="preview")
+    parser.add_argument("--duration",type=float,default=2)
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     output=Path(args.output).resolve()
     width,height,samples,fps={"preview":(320,180,4,16),"720p":(1280,720,32,24),"1080p":(1920,1080,64,24)}[args.quality]
-    def tick(frame): return round((frame-1)*fps/16)+1
+    if not math.isfinite(args.duration) or not 0.5<=args.duration<=120:
+        raise ValueError("Invalid scene duration")
+    frames=math.ceil(args.duration*fps)
+    def tick(frame): return round((frame-1)*(frames-1)/31)+1
     if output.suffix.lower()!=".mp4" or output.exists():
         raise ValueError("Expected new MP4 output")
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -88,7 +92,7 @@ def main():
     scene.render.resolution_percentage=100
     scene.render.fps=fps
     scene.frame_start=1
-    scene.frame_end=2*fps
+    scene.frame_end=frames
     scene.render.image_settings.file_format="FFMPEG"
     scene.render.ffmpeg.format="MPEG4"
     scene.render.ffmpeg.codec="H264"
