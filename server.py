@@ -61,7 +61,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 65536:
+            limit = 8 * 1024 * 1024 if self.path == '/api/production/start' else 65536
+            if not 0 < size <= limit:
                 raise ValueError("Invalid request size")
             data = json.loads(self.rfile.read(size))
             if self.path == "/api/production/start":
