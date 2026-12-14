@@ -1,0 +1,23 @@
+name: Blender integration smoke
+on:
+  push:
+    paths:
+      - 'animation_*.py'
+      - 'blender_smoke.py'
+      - '.github/workflows/blender-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  blender:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender 4.3
+        run: |
+          curl --fail --location --retry 3 https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz -o /tmp/blender.tar.xz
+          tar -xf /tmp/blender.tar.xz -C /tmp
+          /tmp/blender-4.3.2-linux-x64/blender --version
+      - name: Real animation and render test
+        run: /tmp/blender-4.3.2-linux-x64/blender -b -t 2 --python-exit-code 1 --python blender_smoke.py
