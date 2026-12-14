@@ -1,6 +1,11 @@
 name: Nova Fire Render
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'nova_fire_cinema.py'
+      - 'nova_fire_render.py'
+      - '.github/workflows/nova-fire-smoke.yml'
 jobs:
   fire:
     runs-on: ubuntu-latest
