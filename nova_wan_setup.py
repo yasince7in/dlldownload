@@ -13,7 +13,10 @@ def setup(root):
     root=Path(root)
     with urlopen("https://huggingface.co/api/models/"+REPO,timeout=60) as response:
         revision=json.load(response)["sha"]
-    assets=[resolve(REPO,revision,"split_files/"+name,"models/"+name) for name in sorted(FILES)]
+    encoder_repo="Comfy-Org/Wan_2.1_ComfyUI_repackaged"
+    with urlopen("https://huggingface.co/api/models/"+encoder_repo,timeout=60) as response:
+        encoder_revision=json.load(response)["sha"]
+    assets=[resolve(encoder_repo if name.startswith("text_encoders/") else REPO,encoder_revision if name.startswith("text_encoders/") else revision,"split_files/"+name,"models/"+name) for name in sorted(FILES)]
     print("Total model bytes:",sum(a["size"] for a in assets),flush=True)
     for asset in assets:
         print(install(root,asset),flush=True)
