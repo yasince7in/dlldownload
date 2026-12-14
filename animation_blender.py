@@ -26,6 +26,10 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_rig import schedule
         end=max(end,schedule(spec["rig_tracks"],bpy,fps))
+    if spec.get("camera"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_camera import configure_camera
+        configure_camera(scene,bpy,spec["camera"])
     scene.frame_end=end
     scene.frame_set(1)
     return end
