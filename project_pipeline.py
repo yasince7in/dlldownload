@@ -7,7 +7,7 @@ from pathlib import Path
 from scene_pipeline import produce_scene
 from final_movie import assemble_movie
 from continuity import fingerprint
-from soundtrack import finish_soundtrack
+from postproduction import postproduce
 from speech_quality import check_dialogue
 from functools import partial
 from face_quality import evaluate as face_evaluate
@@ -102,7 +102,7 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
             assemble(clips, final)
             state["movie_sha256"] = fingerprint(final)
             save()
-        final = finish_soundtrack(config, final)
+        final = postproduce(config, final)
         return {"completed": True, "movie": str(final)}
     finally:
         lock.unlink()
