@@ -38,7 +38,7 @@ def _synthesize(text, model, output, pace=1.0):
     return output
 
 def synthesize(text, model, output, pace=1.0):
-    parts=[p.strip() for p in re.split(r"…+|\\.{3,}",text) if p.strip()]
+    parts=[p.strip() for p in re.split(r"…+|[.]{3,}",text) if p.strip()]
     if len(parts)<=1:
         return _synthesize(text,model,output,pace)
     if len(parts)>100: raise ValueError("Too many speech segments")
