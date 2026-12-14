@@ -50,7 +50,7 @@ def install(root,asset,opener=urlopen):
         if temp is not None: temp.unlink(missing_ok=True)
 
 
-def install_resumable(root,asset,opener=urlopen):
+def install_resumable(root,asset,opener=urlopen,progress=None):
     """Resume a pinned asset; publish only after complete hash verification."""
     from urllib.request import Request
     root=Path(root).resolve()
@@ -63,6 +63,10 @@ def install_resumable(root,asset,opener=urlopen):
     dest.parent.mkdir(parents=True,exist_ok=True)
     if dest.is_file() and dest.stat().st_size==size and digest(dest)==checksum:
         return {"status":"cached","path":str(dest)}
+    def notify(status,count):
+        if progress:
+            try:progress({"path":asset["path"],"status":status,"bytes":count,"total":size})
+            except Exception:pass
     part=dest.with_name(dest.name+"."+checksum+".part")
     lock=part.with_suffix(".lock")
     with lock.open("x"):
@@ -75,6 +79,7 @@ def install_resumable(root,asset,opener=urlopen):
             offset=0
         if shutil.disk_usage(dest.parent).free<size-offset+64*1024*1024:
             raise OSError("Insufficient disk space")
+        notify('downloading',offset)
         if offset<size:
             request=Request(url,headers={"Range":f"bytes={offset}-"} if offset else {})
             with opener(request,timeout=60) as response:
@@ -95,17 +100,20 @@ def install_resumable(root,asset,opener=urlopen):
                         count+=len(block)
                         if count>size:raise ValueError("Asset exceeds expected size")
                         out.write(block)
+                        notify('downloading',count)
         if part.stat().st_size!=size:raise OSError("Incomplete download; partial retained")
+        notify('verifying',size)
         if digest(part)!=checksum:
             part.unlink()
             raise ValueError("Model integrity check failed")
         part.replace(dest)
+        notify('installed',size)
         return {"status":"installed","path":str(dest)}
     finally:
         lock.unlink(missing_ok=True)
 
 
-def install_with_retry(root,asset,opener=urlopen,attempts=3,sleep=None):
+def install_with_retry(root,asset,opener=urlopen,attempts=3,sleep=None,progress=None):
     """Retry transient transport failures only; never retry integrity errors."""
     import time
     from urllib.error import HTTPError,URLError
@@ -115,7 +123,7 @@ def install_with_retry(root,asset,opener=urlopen,attempts=3,sleep=None):
     sleep=sleep or time.sleep
     for attempt in range(attempts):
         try:
-            return install_resumable(root,asset,opener)
+            return install_resumable(root,asset,opener,progress=progress)
         except HTTPError as exc:
             if exc.code not in (408,429,500,502,503,504):raise
             if attempt+1==attempts:raise
