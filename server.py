@@ -9,6 +9,7 @@ from local_setup import readiness
 from comfy_adapter import submit
 from job_status import status
 from local_ai import generate
+from series_director import plan_series
 from urllib.error import URLError
 from threading import BoundedSemaphore
 AI_SLOT = BoundedSemaphore(1)
@@ -106,7 +107,11 @@ class Handler(BaseHTTPRequestHandler):
                     if data.get("use_cast") is True:
                         config = json.loads((ROOT / "project.local.json").read_text(encoding="utf-8"))
                         cast = {name:{"appearance":entry["appearance"],"voice":entry["voice_description"]} for name,entry in config["characters"].items()}
-                    result = generate(*fields, cast=cast)
+                    if data.get("series") is True:
+                        chapters = [c.strip() for c in fields[0].split("\n\n") if c.strip()]
+                        result = plan_series(chapters, fields[1], fields[2], cast=cast)
+                    else:
+                        result = generate(*fields, cast=cast)
                     self.json_reply(200, result)
                 except (URLError, TimeoutError, ValueError, KeyError, TypeError, OSError, AttributeError):
                     self.json_reply(503, {"error": "Local Ollama unavailable or invalid model response"})
