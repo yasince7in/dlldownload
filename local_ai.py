@@ -2,6 +2,7 @@
 import argparse
 import json
 import urllib.request
+EMOTION_PACE={"neutral":1.0,"sad":0.8,"calm":0.9,"excited":1.15,"angry":1.2,"comic":1.1}
 def parse_outline(result, character, voice, cast=None):
     scenes = result.get("scenes") if isinstance(result,dict) else None
     if not isinstance(scenes,list) or not 1 <= len(scenes) <= 12:
@@ -17,7 +18,9 @@ def parse_outline(result, character, voice, cast=None):
         if not isinstance(speaker,str) or (speaker not in cast if cast is not None else speaker != "default"):
             raise ValueError("Unknown speaker")
         appearance = cast[speaker]["appearance"] if cast is not None else character
-        output.append({"id":i,"character":speaker,"prompt":f"Keep character consistent: {appearance}. Camera: {fields['camera']}. Scene: {fields['visual']}","dialogue":fields["dialogue"],"camera":fields["camera"]})
+        emotion=scene.get("emotion","neutral")
+        if not isinstance(emotion,str) or emotion not in EMOTION_PACE: emotion="neutral"
+        output.append({"emotion":emotion,"pace":EMOTION_PACE[emotion],"visual":fields["visual"],"id":i,"character":speaker,"prompt":f"Keep character consistent: {appearance}. Camera: {fields['camera']}. Scene: {fields['visual']}","dialogue":fields["dialogue"],"camera":fields["camera"]})
     return {"version":2,"character":character,"voice":voice,"scenes":output}
 
 
@@ -36,6 +39,7 @@ def generate(story, character, voice, model="qwen2.5:7b", cast=None):
             raise ValueError("Invalid cast")
         payload["messages"][0]["content"] = "Create a cinematic Turkish story using only the supplied cast. Return JSON scenes (1 to 12), each with character (exact cast key), visual, camera, dialogue. Each shot has only one visible speaking character. Use alternating reaction shots for conversations. Preserve wardrobe, setting, voice and dialect. Dialogue is spoken Turkish only."
         payload["messages"][1]["content"] = json.dumps({"story":story,"cast":cast},ensure_ascii=False)
+    payload["messages"][0]["content"] += " Include emotion for each scene, one of neutral, sad, calm, excited, angry, comic. Do not put emotion labels in spoken dialogue."
     request = urllib.request.Request("http://127.0.0.1:11434/api/chat",
         data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
