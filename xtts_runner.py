@@ -7,9 +7,11 @@ import sys
 from pathlib import Path
 
 def run(text, reference, output, pace, model_dir, device="cpu"):
-    if not text.strip() or not math.isfinite(pace) or not 0.7<=pace<=1.4:
+    if not text.strip() or len(text)>16000 or not math.isfinite(pace) or not 0.7<=pace<=1.4:
         raise ValueError("Invalid dialogue or pace")
     root=Path(model_dir).resolve(strict=True)
+    for name in ("config.json","model.pth","vocab.json"):
+        if not (root/name).is_file(): raise ValueError("Missing XTTS asset: "+name)
     reference=Path(reference).resolve(strict=True)
     output=Path(output)
     if output.exists(): raise FileExistsError(output)
@@ -35,6 +37,7 @@ def main():
     a=p.parse_args()
     if a.emotion!="neutral":
         print("XTTS adapter does not guarantee emotion control",file=sys.stderr)
+    if not os.environ.get("NOVA_XTTS_MODEL"): p.error("Set NOVA_XTTS_MODEL to the local model directory")
     run(sys.stdin.read(16001),a.reference,a.output,a.pace,os.environ["NOVA_XTTS_MODEL"],os.environ.get("NOVA_XTTS_DEVICE","cpu"))
 
 if __name__=="__main__": main()
