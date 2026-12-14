@@ -11,7 +11,7 @@ def route(scene,available):
     if not available.get("wan"):raise RuntimeError("Wan video engine unavailable")
     return "wan"
 
-def generator(engine,reference=None,blender="blender",width=640,height=384,auto_quality=False):
+def generator(engine,reference=None,blender="blender",width=640,height=384,auto_quality=False,character_references=None):
     from nova_wan_generate import graph,compatible_graph
     from nova_production import upload_reference
     from nova_scene_continuity import final_frame
@@ -32,11 +32,15 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
         if not 1<=seconds<=5:raise ValueError("Current Wan adapter supports 1–5 seconds per clip")
         frames=min(121,max(5,round((seconds*24-1)/4)*4+1))
         source=reference
+        speaker=scene.get("speaker")
+        if speaker and character_references and speaker in character_references and not scene.get("continuity",True):
+            source=character_references[speaker]
         if previous and scene.get("continuity",True):
             source=work/"previous.png"
             final_frame(previous,source)
         name=upload_reference(engine,source) if source else None
         prompt=f'{scene["visual"]}. Camera: {scene["camera"]}. Lighting: {scene["lighting"]}'
+        if speaker:prompt+=f". Single speaking subject: {speaker}. Close-up, natural facial expression and gestures; other characters off camera."
         if feedback:prompt+=". Correct these defects: "+feedback
         seed=secrets.randbits(32)
         def render(w,h):
