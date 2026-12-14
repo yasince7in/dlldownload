@@ -1,0 +1,23 @@
+"""Compare repair candidates without replacing the original clip."""
+import math
+
+def score(evidence):
+    if evidence.get("status")!="measured":
+        return None
+    a=evidence.get("speech_motion_fraction")
+    b=evidence.get("silence_motion_fraction")
+    if not all(isinstance(x,(int,float)) and math.isfinite(x) and 0<=x<=1 for x in (a,b)):
+        return None
+    if min(evidence.get("speech_samples",0),evidence.get("silence_samples",0))<10:
+        return None
+    return a-b
+
+def prefer_candidate(original,candidate,minimum_gain=0.15):
+    """Advisory only: motion correlation is not verified lip synchronization."""
+    if not math.isfinite(minimum_gain) or not 0<minimum_gain<=2:
+        raise ValueError("Invalid minimum gain")
+    if not candidate.get("accepted") or not original.get("accepted"):
+        return False
+    a=score(original.get("av_alignment",{}))
+    b=score(candidate.get("av_alignment",{}))
+    return a is not None and b is not None and b-a>=minimum_gain
