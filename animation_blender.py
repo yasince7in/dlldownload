@@ -22,6 +22,10 @@ def animate(spec, bpy):
                 obj.rotation_euler=key["rotation"]
                 obj.keyframe_insert(data_path="rotation_euler",frame=frame)
             end=max(end,frame)
+    if spec.get("rig_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_rig import schedule
+        end=max(end,schedule(spec["rig_tracks"],bpy,fps))
     scene.frame_end=end
     scene.frame_set(1)
     return end
