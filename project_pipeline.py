@@ -21,11 +21,25 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
     for scene in scenes:
         if not isinstance(scene, dict) or not all(isinstance(scene.get(k), str) and scene[k].strip() for k in ("prompt", "dialogue")):
             raise ValueError("Every scene needs prompt and dialogue")
-    keys = ("voice_model", "reference", "render_engine", "lip_engine", "quality_engine")
+    keys = ("render_engine", "lip_engine", "quality_engine")
     paths = {k: Path(config[k]).resolve(strict=True) for k in keys}
     hashes = {k: fingerprint(p) for k,p in paths.items()}
-    voice_config = Path(str(paths["voice_model"]) + ".json")
-    hashes["voice_config"] = fingerprint(voice_config)
+    cast = config.get("characters")
+    if cast is None:
+        cast = {"default": {k:config[k] for k in ("voice_model","reference")}}
+    if not isinstance(cast,dict) or not 1 <= len(cast) <= 32:
+        raise ValueError("Expected 1 to 32 characters")
+    assets = {}
+    for name, character in cast.items():
+        if not isinstance(name,str) or not name.strip() or not isinstance(character,dict):
+            raise ValueError("Invalid character")
+        voice = Path(character["voice_model"]).resolve(strict=True)
+        reference = Path(character["reference"]).resolve(strict=True)
+        assets[name] = (voice,reference)
+        hashes["cast:"+name] = [fingerprint(voice),fingerprint(reference),fingerprint(Path(str(voice)+".json"))]
+    for scene in scenes:
+        if scene.get("character","default") not in assets:
+            raise ValueError("Unknown scene character")
     options = {}
     if config.get("speech_model"):
         model = Path(config["speech_model"]).resolve(strict=True)
@@ -68,9 +82,10 @@ def run_project(config, workspace, produce=produce_scene, assemble=assemble_movi
                 continue
             if target.exists():
                 raise RuntimeError("Unverified existing scene: " + str(target))
+            voice, reference = assets[scene.get("character","default")]
             def render(attempt, output):
-                subprocess.run([str(paths["render_engine"]), "--prompt", scene["prompt"], "--reference", str(paths["reference"]), "--attempt", str(attempt), "--output", str(output)], check=True, timeout=7200)
-            report = produce(render, scene["dialogue"], paths["voice_model"], paths["reference"], paths["lip_engine"], paths["quality_engine"], config["thresholds"], target, **options)
+                subprocess.run([str(paths["render_engine"]), "--prompt", scene["prompt"], "--reference", str(reference), "--attempt", str(attempt), "--output", str(output)], check=True, timeout=7200)
+            report = produce(render, scene["dialogue"], voice, reference, paths["lip_engine"], paths["quality_engine"], config["thresholds"], target, **options)
             state["scenes"][key] = report
             if report.get("accepted") is not True:
                 save()
