@@ -103,10 +103,21 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_attachment import attach_props
         end=max(end,attach_props(bpy,spec["attachment_tracks"],fps))
-    if spec.get("foot_ik_tracks"):
+    foot_tracks=list(spec.get("foot_ik_tracks",[]))
+    if spec.get("auto_foot_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_terrain import sample_bone
+        from animation_foot_contact import detect
+        for item in spec["auto_foot_tracks"]:
+            points=sample_bone(bpy,item["rig"],item["bone"],1,end)
+            contacts=detect(points,fps,ground=item.get("ground",0),
+                height_tolerance=item.get("height_tolerance",0.04),
+                speed_tolerance=item.get("speed_tolerance",0.12))
+            foot_tracks.append(dict(item,contacts=contacts))
+    if foot_tracks:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_foot_ik import apply_foot_ik
-        end=max(end,apply_foot_ik(bpy,spec["foot_ik_tracks"],fps))
+        end=max(end,apply_foot_ik(bpy,foot_tracks,fps))
     scene.frame_end=end
     scene.frame_set(1)
     return end
