@@ -3,6 +3,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
 import re
+from urllib.parse import urlsplit, parse_qs
+from project_archive import archive, resolve_movie
 from nova import plan
 from studio_jobs import StudioJobs
 from hardware import inspect_hardware
@@ -40,8 +42,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.reply(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
-        elif self.path == "/api/movie":
-            self.movie_reply()
+        elif self.path == "/api/archive":
+            self.json_reply(200, archive(ROOT / "production.local"))
+        elif urlsplit(self.path).path == "/api/movie":
+            key = parse_qs(urlsplit(self.path).query).get("id",[None])[0]
+            self.movie_reply(key)
         elif self.path == "/api/production":
             self.json_reply(200, JOBS.status())
         elif self.path == "/api/hardware":
@@ -53,8 +58,8 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.json_reply(404, {"error": "Not found"})
 
-    def movie_reply(self):
-        path = JOBS.movie()
+    def movie_reply(self, key=None):
+        path = JOBS.movie() if key is None else resolve_movie(ROOT / 'production.local',key)
         if path is None:
             self.json_reply(404, {"error":"No completed movie"})
             return
