@@ -26,6 +26,8 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
     profiles={name:profile(Path.home()/"NovaVideos"/"voices",key) for name,key in (voices or {}).items()}
     from nova_scene_split import split
     plan=split(plan,profiles,folder/"split_cache",piper=piper)
+    from nova_cinematic import plan_dialogue
+    plan=plan_dialogue(plan)
     timelines={}
     for i,scene in enumerate(plan["scenes"]):
         if scene.get("dialogue"):
