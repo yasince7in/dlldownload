@@ -14,9 +14,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: blender-cache
+        with:
+          path: /tmp/blender-4.3.2-linux-x64
+          key: blender-4.3.2-linux-x64-v1
       - name: Install Blender 4.3
+        if: steps.blender-cache.outputs.cache-hit != 'true'
         run: |
-          curl --fail --location --retry 3 https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz -o /tmp/blender.tar.xz
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz -o /tmp/blender.tar.xz
           tar -xf /tmp/blender.tar.xz -C /tmp
           /tmp/blender-4.3.2-linux-x64/blender --version
       - name: Real animation and render test
