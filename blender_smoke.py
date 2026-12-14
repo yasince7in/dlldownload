@@ -89,6 +89,17 @@ def main():
         rest=bone.bone.matrix_local.to_quaternion()
         return rest @ bone.matrix_basis.to_quaternion() @ rest.inverted()
     assert abs(rest_delta(src).dot(rest_delta(dst)))>0.9999
+    from animation_bake import bake
+    source_bone=src.pose.bones["Head"]
+    for frame,angle in [(1,0.0),(5,0.4),(9,0.8)]:
+        source_bone.rotation_quaternion=Quaternion((1,0,0),angle)
+        source_bone.keyframe_insert(data_path="rotation_quaternion",frame=frame)
+    baked=bake(bpy,src.name,dst.name,"SmokeRetarget",1,9)
+    assert baked.use_fake_user
+    for frame in (1,5,9):
+        scene.frame_set(frame)
+        assert abs(rest_delta(src).dot(rest_delta(dst)))>0.9999
+    scene.frame_set(1)
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 2
