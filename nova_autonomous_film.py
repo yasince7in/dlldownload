@@ -5,12 +5,32 @@ from nova_ai_video import VideoEngine
 from nova_engine_router import generator
 from nova_review import review
 from nova_autopilot import run
-from nova_production import assemble
+from nova_audio_assembly import assemble
 
-def produce(plan,folder,review_model,reference=None,memory_path=None):
+def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper'):
     for scene in plan["scenes"]:
-        if scene.get("dialogue"):raise ValueError("Autonomous dialogue integration is not ready")
+        if scene.get("dialogue") and not voices:raise ValueError("Voice profiles required")
         if not 1<=scene["seconds"]<=5:raise ValueError("Split scenes into 1–5 second clips")
+    from copy import deepcopy
+    from animation_dialogue import build_dialogue
+    from animation_audio import mux
+    from nova_spoken_film import duration
+    from nova_voice_lock import profile
+    plan=deepcopy(plan)
+    folder=Path(folder)
+    if (folder/"progress.json").exists():raise ValueError("Use a new production folder")
+    speech=None
+    if whisper_model:
+        from nova_speech_review import SpeechReviewer
+        speech=SpeechReviewer(whisper_model)
+    profiles={name:profile(Path.home()/"NovaVideos"/"voices",key) for name,key in (voices or {}).items()}
+    timelines={}
+    for i,scene in enumerate(plan["scenes"]):
+        if scene.get("dialogue"):
+            timeline=build_dialogue(scene["dialogue"],profiles,folder/"voice_cache"/str(i),piper=piper)
+            scene["seconds"]=max(scene["seconds"],timeline["duration"]+.15)
+            if scene["seconds"]>5:raise ValueError(f"Scene {i+1}: split dialogue into shorter scenes")
+            timelines[id(scene)]=timeline
     engine=VideoEngine()
     from nova_memory import Memory
     memory=Memory(memory_path or Path.home()/"NovaVideos"/"experience.sqlite3")
@@ -20,9 +40,15 @@ def produce(plan,folder,review_model,reference=None,memory_path=None):
     def remembered_generate(scene,work,previous,feedback):
         lessons=memory.lessons(scope(scene),review_model,scene.get("kind","cinematic"))
         guidance="; ".join(lessons)[:2000]
-        return generate(scene,work,previous,(feedback+"; Prior reviewer suggestions, apply only if relevant: "+guidance) if guidance else feedback)
+        clip=generate(scene,work,previous,(feedback+"; Prior reviewer suggestions, apply only if relevant: "+guidance) if guidance else feedback)
+        if id(scene) in timelines:
+            timeline=timelines[id(scene)]
+            seconds=duration(clip)
+            if timeline["duration"]>seconds:raise ValueError("Speech exceeds generated clip")
+            return mux(clip,work/"spoken.mp4",timeline["cues"],seconds)
+        return clip
     def remembered_review(scene,clip,previous):
-        verdict=review(scene,clip,previous,model=review_model)
+        verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech)
         memory.record(scope(scene),review_model,scene,verdict)
         return verdict
     return run(plan,folder,remembered_generate,remembered_review,assemble)
@@ -33,5 +59,8 @@ if __name__=="__main__":
     p.add_argument("folder",type=Path)
     p.add_argument("--review-model",required=True)
     p.add_argument("--reference",type=Path)
+    p.add_argument("--voices",type=Path,help="JSON mapping character names to voice profile IDs")
+    p.add_argument("--whisper-model",type=Path)
+    p.add_argument("--piper",default="piper")
     a=p.parse_args()
-    print(produce(json.loads(a.plan.read_text(encoding="utf-8")),a.folder,a.review_model,a.reference))
+    print(produce(json.loads(a.plan.read_text(encoding="utf-8")),a.folder,a.review_model,a.reference,voices=json.loads(a.voices.read_text(encoding="utf-8")) if a.voices else None,whisper_model=a.whisper_model,piper=a.piper))
