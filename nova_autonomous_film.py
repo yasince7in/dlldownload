@@ -49,7 +49,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         return mux(clip,work/'spoken.mp4',timeline['cues'],seconds)
     from nova_memory import Memory
     memory=Memory(memory_path or Path.home()/"NovaVideos"/"experience.sqlite3")
-    generate=generator(engine,reference)
+    generate=generator(engine,reference,auto_quality=True)
     def scope(scene):
         return "blender_fire" if scene.get("kind")=="fire_asset" else "wan"
     def remembered_generate(scene,work,previous,feedback):
