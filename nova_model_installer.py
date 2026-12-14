@@ -50,6 +50,27 @@ def install(root,asset,opener=urlopen):
         if temp is not None: temp.unlink(missing_ok=True)
 
 
+from contextlib import contextmanager
+
+@contextmanager
+def model_lock(dest):
+    """OS releases the advisory lock on process exit; never unlink its inode."""
+    import os
+    lock=dest.with_name(dest.name+".download.lock")
+    if lock.is_symlink():raise ValueError("Unsafe lock file")
+    with lock.open("a+b") as handle:
+        if os.name=="nt":
+            import msvcrt
+            if handle.seek(0,2)==0:
+                handle.write(b"0")
+                handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        yield
+
 def install_resumable(root,asset,opener=urlopen,progress=None):
     """Resume a pinned asset; publish only after complete hash verification."""
     from urllib.request import Request
@@ -68,10 +89,10 @@ def install_resumable(root,asset,opener=urlopen,progress=None):
             try:progress({"path":asset["path"],"status":status,"bytes":count,"total":size})
             except Exception:pass
     part=dest.with_name(dest.name+"."+checksum+".part")
-    lock=part.with_suffix(".lock")
-    with lock.open("x"):
-        pass
-    try:
+    with model_lock(dest):
+        if dest.is_file() and dest.stat().st_size==size and digest(dest)==checksum:
+            notify("cached",size)
+            return {"status":"cached","path":str(dest)}
         if part.is_symlink():raise ValueError("Unsafe partial file")
         offset=part.stat().st_size if part.exists() else 0
         if offset>size:
@@ -109,8 +130,7 @@ def install_resumable(root,asset,opener=urlopen,progress=None):
         part.replace(dest)
         notify('installed',size)
         return {"status":"installed","path":str(dest)}
-    finally:
-        lock.unlink(missing_ok=True)
+
 
 
 def install_with_retry(root,asset,opener=urlopen,attempts=3,sleep=None,progress=None):
