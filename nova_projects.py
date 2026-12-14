@@ -25,7 +25,7 @@ class Projects:
         return json.loads(self.path(key).read_text(encoding="utf-8"))
     def list(self):
         with self.lock:return [self.load(p.stem) for p in sorted(self.root.glob("*.json"),key=lambda p:p.stat().st_mtime,reverse=True) if re.fullmatch("[0-9a-f]{32}",p.stem)]
-    def add_scene(self,key,prompt,camera="static",reference=None,previous=None):
+    def add_scene(self,key,prompt,camera="static",reference=None,previous=None,character=None):
         if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>4000:raise ValueError("Invalid prompt")
         from nova_camera import PRESETS
         if camera not in PRESETS:raise ValueError("Invalid camera")
@@ -34,7 +34,7 @@ class Projects:
             data=self.load(key)
             if previous is not None and not any(previous in s["clips"] for s in data["scenes"]):raise ValueError("Unknown continuation clip")
             if len(data["scenes"])>=100:raise ValueError("Scene limit")
-            scene={"id":uuid.uuid4().hex,"prompt":prompt.strip(),"camera":camera,"reference":reference,"previous":previous,"clips":[]}
+            scene={"id":uuid.uuid4().hex,"prompt":prompt.strip(),"camera":camera,"reference":reference,"previous":previous,"character":character,"clips":[]}
             data["scenes"].append(scene);self.save(data);return scene
     def attach_clip(self,key,scene_id,clip_id):
         if not isinstance(clip_id,str) or not re.fullmatch("[0-9a-f]{32}",clip_id):raise ValueError("Invalid clip")
