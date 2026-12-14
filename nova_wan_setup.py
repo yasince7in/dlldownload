@@ -1,0 +1,32 @@
+import argparse
+import json
+from pathlib import Path
+from urllib.request import urlopen
+from nova_model_registry import resolve
+from nova_model_installer import install
+
+REPO="Comfy-Org/Wan_2.2_ComfyUI_Repackaged"
+FILES={"diffusion_models/wan2.2_ti2v_5B_fp16.safetensors","vae/wan2.2_vae.safetensors","text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"}
+WORKFLOW="https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_wan2_2_5B_ti2v.json"
+
+def setup(root):
+    root=Path(root)
+    with urlopen("https://huggingface.co/api/models/"+REPO,timeout=60) as response:
+        revision=json.load(response)["sha"]
+    assets=[resolve(REPO,revision,"split_files/"+name,"models/"+name) for name in sorted(FILES)]
+    print("Total model bytes:",sum(a["size"] for a in assets),flush=True)
+    for asset in assets:
+        print(install(root,asset),flush=True)
+    with urlopen(WORKFLOW,timeout=60) as response:
+        workflow=json.load(response)
+    if not isinstance(workflow.get("nodes"),list): raise ValueError("Invalid UI workflow")
+    dest=root/"user/default/workflows/Nova-Wan22.json"
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    dest.write_text(json.dumps(workflow),encoding="utf-8")
+    (root/"nova-wan-model-lock.json").write_text(json.dumps({"revision":revision,"assets":assets},indent=2),encoding="utf-8")
+    print("Open this workflow in ComfyUI:",dest)
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("comfy_root",type=Path)
+    setup(p.parse_args().comfy_root)
