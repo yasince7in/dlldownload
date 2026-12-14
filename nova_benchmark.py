@@ -3,8 +3,9 @@ import time
 import tempfile
 from pathlib import Path
 from nova_gpu_manager import candidates
+from nova_gpu_telemetry import Telemetry
 
-def benchmark(render, devices, workspace, clock=time.monotonic):
+def benchmark(render, devices, workspace, clock=time.monotonic, telemetry_factory=Telemetry):
     """render(width,height,output_path) must produce a video at output_path."""
     if not devices:
         return {"status":"unavailable","attempts":[]}
@@ -15,8 +16,10 @@ def benchmark(render, devices, workspace, clock=time.monotonic):
         with tempfile.TemporaryDirectory(prefix="benchmark-",dir=root) as folder:
             output=Path(folder)/"sample.mp4"
             started=clock()
+            telemetry=telemetry_factory()
             try:
-                render(width,height,output)
+                with telemetry:
+                    render(width,height,output)
                 if not output.is_file() or output.is_symlink() or not output.stat().st_size:
                     raise RuntimeError("Renderer produced no output")
                 outcome="output_created"
@@ -24,6 +27,10 @@ def benchmark(render, devices, workspace, clock=time.monotonic):
             except Exception as exc:
                 outcome="failed"
                 error=type(exc).__name__
-            attempts.append({"width":width,"height":height,"seconds":max(0,clock()-started),"outcome":outcome,"error":error,"visual_quality":"unverified"})
+            try:
+                gpu=telemetry.report()
+            except Exception:
+                gpu={"available":False}
+            attempts.append({"gpu":gpu,"width":width,"height":height,"seconds":max(0,clock()-started),"outcome":outcome,"error":error,"visual_quality":"unverified"})
             if error:break
     return {"status":"completed","attempts":attempts}
