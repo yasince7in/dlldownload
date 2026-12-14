@@ -103,3 +103,24 @@ def install_resumable(root,asset,opener=urlopen):
         return {"status":"installed","path":str(dest)}
     finally:
         lock.unlink(missing_ok=True)
+
+
+def install_with_retry(root,asset,opener=urlopen,attempts=3,sleep=None):
+    """Retry transient transport failures only; never retry integrity errors."""
+    import time
+    from urllib.error import HTTPError,URLError
+    from http.client import IncompleteRead,RemoteDisconnected
+    if type(attempts) is not int or not 1<=attempts<=5:
+        raise ValueError("Invalid retry limit")
+    sleep=sleep or time.sleep
+    for attempt in range(attempts):
+        try:
+            return install_resumable(root,asset,opener)
+        except HTTPError as exc:
+            if exc.code not in (408,429,500,502,503,504):raise
+            if attempt+1==attempts:raise
+        except (URLError,TimeoutError,ConnectionError,IncompleteRead,RemoteDisconnected):
+            if attempt+1==attempts:raise
+        except OSError as exc:
+            if str(exc)!="Incomplete download; partial retained" or attempt+1==attempts:raise
+        sleep(min(2**attempt,8))
