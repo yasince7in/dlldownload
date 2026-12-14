@@ -40,8 +40,8 @@ def plan(scenes,library,generate_missing=False):
                     except FileExistsError:
                         pass
             if asset.is_file() and asset.resolve().is_relative_to(root):
-                result.append({"file":str(asset),"start":round(offset+min(0.2,duration/2),3),"gain":0.12})
+                result.append({"file":str(asset),"start":round(offset+min(0.2,duration/2),3),"gain":0.12,"duration":round(duration-min(0.2,duration/2),6)})
         offset+=duration
-    if len(result)>32:
-        raise ValueError("More than 32 effects; split into separate mixes")
+    if len(result)>320:
+        raise ValueError("More than 320 effects; split into separate mixes")
     return result
