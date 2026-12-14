@@ -82,7 +82,7 @@ class StudioJobs:
                 return None
             base = roots[0].parent
             stem = "series" if self.series else "movie"
-            for suffix in ("-mixed-cinema","-cinema","-mixed",""):
+            for suffix in ("-effects-mixed-cinema","-effects-cinema","-effects-mixed","-effects","-mixed-cinema","-cinema","-mixed",""):
                 path = base/(stem+suffix+".mp4")
                 if path.is_file() and path.resolve().is_relative_to(self.workspace.resolve()):
                     return path.resolve()
