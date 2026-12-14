@@ -65,17 +65,20 @@ def worker(job,prompt,quality,reference=None,project=None,scene=None,previous=No
     except Exception as exc:
         with LOCK: JOBS[job]={"status":"Hata","error":str(exc)}
 
-def auto_worker(job,spec,cast,reference):
+def auto_worker(job,spec,cast,references):
     try:
         from nova_director import direct
         from nova_autonomous_film import produce
         import shutil
         folder=ROOT/"autopilot"/job
         folder.mkdir(parents=True)
-        ref=folder/"reference.png";ref.write_bytes(reference)
+        refs={}
+        for i,(person,data) in enumerate(zip(cast,references)):
+            ref=folder/f"character_{i}.png";ref.write_bytes(data);refs[person["name"]]=ref
+        ref=next(iter(refs.values()))
         plan=direct(spec["story"],{person["name"]:{k:person[k] for k in ("appearance","wardrobe","personality","dialect")} for person in cast},spec["model"])
         (folder/"plan.json").write_text(json.dumps(plan,ensure_ascii=False),encoding="utf-8")
-        film=produce(plan,folder,spec["review_model"],ref,voices={person["name"]:person["voice_id"] for person in cast},lipsync_config=ROOT/"lipsync.json" if spec.get("lip_sync") else None)
+        film=produce(plan,folder,spec["review_model"],ref,voices={person["name"]:person["voice_id"] for person in cast},character_references=refs,lipsync_config=ROOT/"lipsync.json" if spec.get("lip_sync") else None)
         temp=ROOT/(job+".part");shutil.copyfile(film,temp);temp.replace(ROOT/(job+".mp4"))
         with LOCK:JOBS[job]={"status":"Tamamlandı"}
     except Exception as exc:
@@ -138,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
                 ids=spec.get("cast_ids") or [spec.get("cast")]
                 if not isinstance(ids,list) or not 1<=len(ids)<=6 or any(not isinstance(key,str) for key in ids) or len(set(ids))!=len(ids):raise ValueError("1–6 farklı karakter seçin")
                 loaded=[CAST.load(key) for key in ids]
-                cast=[item[0] for item in loaded];reference=loaded[0][1]
+                cast=[item[0] for item in loaded];reference=[item[1] for item in loaded]
                 if len({p["name"] for p in cast})!=len(cast):raise ValueError("Karakter adları benzersiz olmalı")
                 if spec.get("lip_sync") and not (ROOT/"lipsync.json").is_file():raise ValueError("Lip sync yapılandırması gerekli")
             except (ValueError,KeyError,TypeError,OSError) as exc:return self.send({"error":str(exc)},400)
