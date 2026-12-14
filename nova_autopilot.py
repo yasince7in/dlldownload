@@ -2,7 +2,7 @@
 import json, os, tempfile
 from pathlib import Path
 
-def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,resume=False):
+def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,resume=False,learning=None,review_model=''):
     if type(max_attempts) is not int or not 1<=max_attempts<=5:
         raise ValueError("Invalid retry limit")
     scenes=plan["scenes"]
@@ -48,10 +48,18 @@ def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,res
                 previous=accepted[-1] if accepted else None
                 repaired=repair(scene,work,clip,verdict) if repair and verdict is not None else None
                 retry_scene=scene
+                decision=None
                 if verdict is not None and repaired is None:
                     from nova_smart_correction import correction
                     strategy=correction(verdict)
                     retry_scene={**scene,"original_reference":strategy["original_reference"]}
+                    if learning and strategy["original_reference"]:
+                        kind=scene.get("kind","cinematic")
+                        defect="+".join(sorted(k for k,v in verdict.get("checks",{}).items() if v=="fail"))
+                        options=["original","continuity"]
+                        chosen=learning.choose("wan",review_model,kind,defect,options)
+                        retry_scene["original_reference"]=chosen=="original"
+                        decision=("wan",review_model,kind,defect,chosen)
                     if strategy["guidance"]:
                         feedback=(feedback+" "+strategy["guidance"]).strip()[:4000]
                 clip=Path(repaired if repaired is not None else generate(retry_scene,work,previous,feedback))
@@ -59,8 +67,9 @@ def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,res
                 verdict=review(scene,clip,accepted[-1] if accepted else None)
                 if type(verdict.get("accepted")) is not bool or not isinstance(verdict.get("feedback"),str):
                     raise ValueError("Invalid reviewer response")
+                if decision:learning.record(*decision,verdict["accepted"])
                 feedback=verdict["feedback"][:4000]
-                record["attempts"].append({"clip":str(clip),"accepted":verdict["accepted"],"feedback":feedback,"repair":repaired is not None,"checks":verdict.get("checks",{})})
+                record["attempts"].append({"clip":str(clip),"accepted":verdict["accepted"],"feedback":feedback,"repair":repaired is not None,"checks":verdict.get("checks",{}),"strategy":decision[-1] if decision else None})
                 save()
                 if verdict["accepted"]:
                     accepted.append(clip);break
