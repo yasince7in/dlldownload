@@ -1,4 +1,4 @@
-import argparse,json,hashlib,shutil
+import argparse,json,hashlib,shutil,os,importlib.util
 from pathlib import Path
 from urllib.request import urlopen
 from nova_wan_setup import FILES,setup
@@ -32,7 +32,9 @@ def inventory(comfy_root,home=None,opener=urlopen,verify=False):
     except (OSError,ValueError,KeyError) as exc:error=str(exc)
     parent=root
     while not parent.exists():parent=parent.parent
-    return {"wan":wan,"disk_free_bytes":shutil.disk_usage(parent).free,"ollama_models":ollama,"ollama_error":error,"piper_executable":shutil.which("piper"),"voice_profiles":sorted(p.stem for p in (home/"voices").glob("*.json")),"lipsync_config_present":(home/"lipsync.json").is_file(),"ffmpeg":bool(shutil.which("ffmpeg"))}
+    landmark=os.environ.get("NOVA_FACE_LANDMARK_MODEL")
+    dependencies={name:importlib.util.find_spec(name) is not None for name in ("mediapipe","cv2","faster_whisper")}
+    return {"face_landmark_present":bool(landmark and Path(landmark).is_file()),"local_dependencies":dependencies,"wan":wan,"disk_free_bytes":shutil.disk_usage(parent).free,"ollama_models":ollama,"ollama_error":error,"piper_executable":shutil.which("piper"),"voice_profiles":sorted(p.stem for p in (home/"voices").glob("*.json")),"lipsync_config_present":(home/"lipsync.json").is_file(),"ffmpeg":bool(shutil.which("ffmpeg"))}
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
