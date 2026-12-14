@@ -1,5 +1,6 @@
 """Run only an operator-configured local project; never accept executable paths from HTTP."""
 import json
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -10,8 +11,9 @@ class StudioJobs:
         self.root = Path(root).resolve()
         self.lock = Lock()
         self.process = None
+        self.workspace = self.root / 'production.local'
 
-    def start(self):
+    def start(self, scenes=None):
         with self.lock:
             if self.process is not None and self.process.poll() is None:
                 raise RuntimeError("Production already running")
@@ -20,6 +22,34 @@ class StudioJobs:
                 raise ValueError("Configure project.local.json first")
             workspace = self.root / "production.local"
             workspace.mkdir(exist_ok=True)
+            if scenes is not None:
+                if not isinstance(scenes,list) or not 1 <= len(scenes) <= 100:
+                    raise ValueError("Expected 1 to 100 scenes")
+                clean = []
+                template = json.loads(config.read_text(encoding="utf-8"))
+                cast = template.get("characters", {"default": {}})
+                for scene in scenes:
+                    if not isinstance(scene,dict):
+                        raise ValueError("Invalid scene")
+                    item = {k:scene.get(k) for k in ("prompt","dialogue")}
+                    if not all(isinstance(v,str) and 0 < len(v.strip()) <= 16000 for v in item.values()):
+                        raise ValueError("Every scene needs prompt and dialogue")
+                    name = scene.get("character","default")
+                    if not isinstance(name,str) or name not in cast:
+                        raise ValueError("Unknown character")
+                    item["character"] = name
+                    clean.append(item)
+                template["scenes"] = clean
+                payload = json.dumps(template,sort_keys=True,ensure_ascii=False)
+                key = hashlib.sha256(payload.encode()).hexdigest()
+                workspace = workspace / key
+                workspace.mkdir(exist_ok=True)
+                config = workspace / "project.json"
+                if not config.exists():
+                    config.write_text(payload,encoding="utf-8")
+                elif config.read_text(encoding="utf-8") != payload:
+                    raise ValueError("Stored project differs")
+            self.workspace = workspace
             with (workspace / "production.log").open("ab") as log:
                 self.process = subprocess.Popen([sys.executable,str(self.root/"project_pipeline.py"),str(config),str(workspace)],cwd=self.root,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
             return {"state":"running"}
@@ -28,7 +58,7 @@ class StudioJobs:
         with self.lock:
             code = self.process.poll() if self.process is not None else None
             state = "idle" if self.process is None else "running" if code is None else "completed" if code == 0 else "failed"
-            progress = self.root / "production.local" / "progress.json"
+            progress = self.workspace / "progress.json"
             scenes = {}
             if progress.is_file():
                 try:
