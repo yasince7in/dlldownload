@@ -7,7 +7,8 @@ from nova_review import review
 from nova_autopilot import run
 from nova_audio_assembly import assemble
 
-def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None,manage_resources=False,character_references=None):
+def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None,manage_resources=False,character_references=None,quality_mode="balanced"):
+    if quality_mode not in ("fast","balanced","cinema"):raise ValueError("Unknown quality mode")
     for scene in plan["scenes"]:
         if scene.get("dialogue") and not voices:raise ValueError("Voice profiles required")
         if not 1<=scene["seconds"]<=150:raise ValueError("Invalid scene duration")
@@ -58,7 +59,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
     memory=Memory(memory_path or Path.home()/"NovaVideos"/"experience.sqlite3")
     from nova_environment_memory import EnvironmentMemory
     environment=EnvironmentMemory(folder/"environment_memory")
-    generate=generator(engine,reference,auto_quality=True,character_references=character_references,environment_memory=environment)
+    generate=generator(engine,reference,auto_quality=True,character_references=character_references,environment_memory=environment,quality_mode=quality_mode)
     def scope(scene):
         return "blender_fire" if scene.get("kind")=="fire_asset" else "wan"
     def remembered_generate(scene,work,previous,feedback):
@@ -102,5 +103,6 @@ if __name__=="__main__":
     p.add_argument("--piper",default="piper")
     p.add_argument("--lipsync-config",type=Path)
     p.add_argument("--manage-resources",action="store_true")
+    p.add_argument("--quality-mode",choices=("fast","balanced","cinema"),default="balanced")
     a=p.parse_args()
-    print(produce(json.loads(a.plan.read_text(encoding="utf-8")),a.folder,a.review_model,a.reference,voices=json.loads(a.voices.read_text(encoding="utf-8")) if a.voices else None,whisper_model=a.whisper_model,piper=a.piper,lipsync_config=a.lipsync_config,manage_resources=a.manage_resources))
+    print(produce(json.loads(a.plan.read_text(encoding="utf-8")),a.folder,a.review_model,a.reference,voices=json.loads(a.voices.read_text(encoding="utf-8")) if a.voices else None,whisper_model=a.whisper_model,piper=a.piper,lipsync_config=a.lipsync_config,manage_resources=a.manage_resources,quality_mode=a.quality_mode))
