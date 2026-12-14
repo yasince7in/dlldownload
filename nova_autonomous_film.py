@@ -71,7 +71,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
     def remembered_review(scene,clip,previous):
         if resources:resources.release_video()
         try:
-            verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech)
+            verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech,reference=environment.reference(scene) or (character_references or {}).get(scene.get('speaker')))
         finally:
             if resources:resources.release_language(review_model)
         if verdict["accepted"]:environment.remember(scene,clip)
