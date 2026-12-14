@@ -1,0 +1,24 @@
+import base64,json,subprocess,tempfile
+from pathlib import Path
+from urllib.request import Request,urlopen
+from nova_spoken_film import duration
+
+def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",opener=urlopen):
+    seconds=duration(clip,ffprobe)
+    if seconds<=0: return {"accepted":False,"feedback":"Empty video"}
+    if "seconds" in scene and abs(seconds-scene["seconds"])>0.5:
+        return {"accepted":False,"feedback":f"Duration {seconds:.2f}s differs from target {scene['seconds']}s"}
+    with tempfile.TemporaryDirectory() as tmp:
+        images=[]
+        for source,times in [(clip,[seconds*.1,seconds*.5,seconds*.9])]+([(previous,[duration(previous,ffprobe)*.9])] if previous else []):
+            for t in times:
+                target=Path(tmp)/f"{len(images)}.jpg"
+                subprocess.run([ffmpeg,"-nostdin","-v","error","-ss",str(t),"-i",str(source),"-frames:v","1","-vf","scale=640:-2",str(target)],check=True,timeout=60)
+                images.append(base64.b64encode(target.read_bytes()).decode())
+        instruction="Review the first three sampled frames against the scene plan. If a fourth frame exists it is from the preceding scene. Check visible artifacts, character appearance, composition and continuity only where intended. Do not claim to assess sound, lip sync or motion from still frames. Return JSON with boolean accepted and string feedback describing concrete corrections."
+        payload={"model":model,"stream":False,"format":"json","messages":[{"role":"system","content":instruction},{"role":"user","content":json.dumps(scene,ensure_ascii=False),"images":images}]}
+        req=Request("http://127.0.0.1:11434/api/chat",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"})
+        with opener(req,timeout=300) as response: result=json.load(response)
+        verdict=json.loads(result["message"]["content"])
+        if type(verdict.get("accepted")) is not bool or not isinstance(verdict.get("feedback"),str):raise ValueError("Invalid visual review")
+        return verdict
