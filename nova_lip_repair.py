@@ -21,3 +21,27 @@ def prefer_candidate(original,candidate,minimum_gain=0.15):
     a=score(original.get("av_alignment",{}))
     b=score(candidate.get("av_alignment",{}))
     return a is not None and b is not None and b-a>=minimum_gain
+
+
+def trial(original, verdict, render, review):
+    """Run one isolated advisory repair; never overwrite the original."""
+    from pathlib import Path
+    import tempfile
+    import shutil
+    source=Path(original).resolve(strict=True)
+    folder=Path(tempfile.mkdtemp(prefix="lip_trial_",dir=source.parent))
+    try:
+        staged=folder/"source.mp4"
+        candidate=folder/"candidate.mp4"
+        shutil.copyfile(source,staged)
+        render(staged,candidate)
+        if not candidate.is_file() or candidate.is_symlink() or not candidate.stat().st_size:
+            return None
+        assessment=review(candidate)
+        if prefer_candidate(verdict,assessment):
+            staged.unlink()
+            return candidate,assessment
+        return None
+    finally:
+        if staged.exists():
+            shutil.rmtree(folder,ignore_errors=True)
