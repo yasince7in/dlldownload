@@ -103,6 +103,10 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_attachment import attach_props
         end=max(end,attach_props(bpy,spec["attachment_tracks"],fps))
+    if spec.get("foot_ik_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_foot_ik import apply_foot_ik
+        end=max(end,apply_foot_ik(bpy,spec["foot_ik_tracks"],fps))
     scene.frame_end=end
     scene.frame_set(1)
     return end
