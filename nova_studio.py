@@ -1,5 +1,8 @@
 """Local-only Nova Studio. Start after ComfyUI and model installation."""
 import json
+import base64
+import tempfile
+from nova_production import upload_reference
 import threading
 import uuid
 from pathlib import Path
@@ -10,16 +13,22 @@ from nova_wan_generate import graph,compatible_graph
 ROOT=Path.home()/"NovaVideos"
 JOBS={}
 LOCK=threading.Lock()
-PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><h1>Nova Studio</h1><p>Yerel Wan 2.2 video üretimi</p><textarea id="prompt" placeholder="Sahneyi tarif et"></textarea><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Video oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
+PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><h1>Nova Studio</h1><p>Yerel Wan 2.2 video üretimi</p><textarea id="prompt" placeholder="Sahneyi tarif et"></textarea><p><label>Karakter referansı (PNG): <input id="reference" type="file" accept="image/png"></label></p><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Video oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
 const go=document.querySelector('#go'),status=document.querySelector('#status'),video=document.querySelector('#video');
-go.onclick=async()=>{go.disabled=true;video.hidden=true;try{let r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:document.querySelector('#prompt').value,quality:document.querySelector('#quality').value})});let j=await r.json();if(!r.ok)throw Error(j.error);while(true){await new Promise(r=>setTimeout(r,2000));let s=await(await fetch('/jobs/'+j.id)).json();status.textContent=s.error||s.status;if(s.status==='Tamamlandı'){video.src='/video/'+j.id;video.hidden=false;break}if(s.status==='Hata')break}}catch(e){status.textContent=e.message}finally{go.disabled=false}};
+go.onclick=async()=>{go.disabled=true;video.hidden=true;try{let file=document.querySelector('#reference').files[0];if(file&&file.size>8*1024*1024)throw Error('Görsel en fazla 8 MB olabilir');let reference=file?await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)}):null;let r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:document.querySelector('#prompt').value,quality:document.querySelector('#quality').value,reference})});let j=await r.json();if(!r.ok)throw Error(j.error);while(true){await new Promise(r=>setTimeout(r,2000));let s=await(await fetch('/jobs/'+j.id)).json();status.textContent=s.error||s.status;if(s.status==='Tamamlandı'){video.src='/video/'+j.id;video.hidden=false;break}if(s.status==='Hata')break}}catch(e){status.textContent=e.message}finally{go.disabled=false}};
 </script></html>"""
 
-def worker(job,prompt,quality):
+def worker(job,prompt,quality,reference=None):
     try:
         engine=VideoEngine()
         w,h,f=(384,256,17) if quality=="preview" else (640,384,49)
-        engine.generate(compatible_graph(engine,graph(prompt,width=w,height=h,frames=f)),ROOT/(job+".mp4"),timeout=7200)
+        with tempfile.TemporaryDirectory() as tmp:
+            name=None
+            if reference:
+                path=Path(tmp)/"reference.png"
+                path.write_bytes(reference)
+                name=upload_reference(engine,path)
+            engine.generate(compatible_graph(engine,graph(prompt,reference=name,width=w,height=h,frames=f)),ROOT/(job+".mp4"),timeout=7200)
         with LOCK: JOBS[job]={"status":"Tamamlandı"}
     except Exception as exc:
         with LOCK: JOBS[job]={"status":"Hata","error":str(exc)}
@@ -43,15 +52,17 @@ class Handler(BaseHTTPRequestHandler):
         if self.path!="/jobs" or self.headers.get("Origin")!="http://127.0.0.1:8765": return self.send({"error":"İstek reddedildi"},403)
         try:
             size=int(self.headers.get("Content-Length",0))
-            if not 0<size<=16000: raise ValueError("Geçersiz istek")
+            if not 0<size<=12*1024*1024: raise ValueError("Geçersiz istek")
             spec=json.loads(self.rfile.read(size))
             prompt=spec["prompt"].strip();quality=spec["quality"]
+            reference=base64.b64decode(spec["reference"],validate=True) if spec.get("reference") else None
+            if reference and (len(reference)>8*1024*1024 or not reference.startswith(b"\\x89PNG\\r\\n\\x1a\\n")): raise ValueError("Geçersiz PNG")
             if not prompt or len(prompt)>4000 or quality not in ("preview","standard"): raise ValueError("Geçersiz ayarlar")
         except (ValueError,KeyError,TypeError,AttributeError) as exc: return self.send({"error":str(exc)},400)
         with LOCK:
             if any(j["status"]=="Üretiliyor" for j in JOBS.values()): return self.send({"error":"Üretim zaten devam ediyor"},409)
             job=uuid.uuid4().hex;JOBS[job]={"status":"Üretiliyor"}
-        threading.Thread(target=worker,args=(job,prompt,quality),daemon=True).start()
+        threading.Thread(target=worker,args=(job,prompt,quality,reference),daemon=True).start()
         self.send({"id":job},202)
 
 if __name__=="__main__":
