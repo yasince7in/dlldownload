@@ -11,11 +11,11 @@ def review(scene,clip,previous=None,*,model,ffmpeg="ffmpeg",ffprobe="ffprobe",op
     from nova_audio_review import inspect as audio_inspect,warnings as audio_warnings
     audio=audio_inspect(clip,ffmpeg,ffprobe)
     audio_issues=audio_warnings(audio,scene)
-    if audio_issues:return {"accepted":False,"feedback":"; ".join(audio_issues),"audio":audio}
+    if audio_issues:return {"accepted":False,"feedback":"; ".join(audio_issues),"audio":audio,"failure_kind":"audio"}
     speech=None
     if scene.get("dialogue") and speech_reviewer is not None:
         speech=speech_reviewer.review(clip,scene["dialogue"])
-        if not speech["accepted"]:return {"accepted":False,"feedback":speech["feedback"],"speech":speech}
+        if not speech["accepted"]:return {"accepted":False,"feedback":speech["feedback"],"speech":speech,"failure_kind":"speech"}
     from nova_motion_review import inspect,warnings
     metrics=inspect(clip,ffmpeg,ffprobe)
     issues=warnings(metrics,scene)
