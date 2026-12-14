@@ -1,0 +1,60 @@
+"""Local-only Nova Studio. Start after ComfyUI and model installation."""
+import json
+import threading
+import uuid
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from nova_ai_video import VideoEngine
+from nova_wan_generate import graph,compatible_graph
+
+ROOT=Path.home()/"NovaVideos"
+JOBS={}
+LOCK=threading.Lock()
+PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><h1>Nova Studio</h1><p>Yerel Wan 2.2 video üretimi</p><textarea id="prompt" placeholder="Sahneyi tarif et"></textarea><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Video oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
+const go=document.querySelector('#go'),status=document.querySelector('#status'),video=document.querySelector('#video');
+go.onclick=async()=>{go.disabled=true;video.hidden=true;try{let r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:document.querySelector('#prompt').value,quality:document.querySelector('#quality').value})});let j=await r.json();if(!r.ok)throw Error(j.error);while(true){await new Promise(r=>setTimeout(r,2000));let s=await(await fetch('/jobs/'+j.id)).json();status.textContent=s.error||s.status;if(s.status==='Tamamlandı'){video.src='/video/'+j.id;video.hidden=false;break}if(s.status==='Hata')break}}catch(e){status.textContent=e.message}finally{go.disabled=false}};
+</script></html>"""
+
+def worker(job,prompt,quality):
+    try:
+        engine=VideoEngine()
+        w,h,f=(384,256,17) if quality=="preview" else (640,384,49)
+        engine.generate(compatible_graph(engine,graph(prompt,width=w,height=h,frames=f)),ROOT/(job+".mp4"),timeout=7200)
+        with LOCK: JOBS[job]={"status":"Tamamlandı"}
+    except Exception as exc:
+        with LOCK: JOBS[job]={"status":"Hata","error":str(exc)}
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self,data,status=200,kind="application/json"):
+        if not isinstance(data,bytes): data=json.dumps(data,ensure_ascii=False).encode()
+        self.send_response(status);self.send_header("Content-Type",kind);self.send_header("Content-Length",str(len(data)));self.end_headers();self.wfile.write(data)
+    def do_GET(self):
+        if self.path=="/": return self.send(PAGE.encode(),kind="text/html; charset=utf-8")
+        parts=self.path.split("/")
+        if len(parts)==3 and parts[2] in JOBS:
+            job=parts[2]
+            if parts[1]=="jobs":
+                with LOCK: result=dict(JOBS[job])
+                return self.send(result)
+            if parts[1]=="video" and JOBS[job]["status"]=="Tamamlandı":
+                return self.send((ROOT/(job+".mp4")).read_bytes(),kind="video/mp4")
+        self.send({"error":"Bulunamadı"},404)
+    def do_POST(self):
+        if self.path!="/jobs" or self.headers.get("Origin")!="http://127.0.0.1:8765": return self.send({"error":"İstek reddedildi"},403)
+        try:
+            size=int(self.headers.get("Content-Length",0))
+            if not 0<size<=16000: raise ValueError("Geçersiz istek")
+            spec=json.loads(self.rfile.read(size))
+            prompt=spec["prompt"].strip();quality=spec["quality"]
+            if not prompt or len(prompt)>4000 or quality not in ("preview","standard"): raise ValueError("Geçersiz ayarlar")
+        except (ValueError,KeyError,TypeError,AttributeError) as exc: return self.send({"error":str(exc)},400)
+        with LOCK:
+            if any(j["status"]=="Üretiliyor" for j in JOBS.values()): return self.send({"error":"Üretim zaten devam ediyor"},409)
+            job=uuid.uuid4().hex;JOBS[job]={"status":"Üretiliyor"}
+        threading.Thread(target=worker,args=(job,prompt,quality),daemon=True).start()
+        self.send({"id":job},202)
+
+if __name__=="__main__":
+    ROOT.mkdir(parents=True,exist_ok=True)
+    print("Nova Studio: http://127.0.0.1:8765",flush=True)
+    ThreadingHTTPServer(("127.0.0.1",8765),Handler).serve_forever()
