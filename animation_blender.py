@@ -38,6 +38,10 @@ def animate(spec, bpy):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         from animation_lighting import apply_lighting
         apply_lighting(bpy,spec["lighting"])
+    if spec.get("face_tracks"):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from animation_face import animate_face
+        end=max(end,animate_face(bpy,spec["face_tracks"],fps))
     scene.frame_end=end
     scene.frame_set(1)
     return end
