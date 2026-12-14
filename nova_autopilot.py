@@ -1,5 +1,5 @@
 """Engine-independent autonomous production controller. Adapters must be supplied."""
-import json, os, tempfile
+import json, os, tempfile, time
 from pathlib import Path
 
 def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,resume=False,learning=None,review_model=''):
@@ -43,9 +43,11 @@ def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,res
             feedback=""
             verdict=None
             clip=None
+            tried={}
             for attempt in range(max_attempts):
                 work=Path(tempfile.mkdtemp(prefix=f"scene_{i:03d}_attempt_{attempt:02d}_",dir=folder))
                 previous=accepted[-1] if accepted else None
+                started=time.monotonic()
                 repaired=repair(scene,work,clip,verdict) if repair and verdict is not None else None
                 retry_scene=scene
                 decision=None
@@ -57,19 +59,24 @@ def run(plan, folder, generate, review, assemble, max_attempts=3,repair=None,res
                         kind=scene.get("kind","cinematic")
                         defect="+".join(sorted(k for k,v in verdict.get("checks",{}).items() if v=="fail"))
                         options=["original","continuity"]
-                        chosen=learning.choose("wan",review_model,kind,defect,options)
+                        used=tried.setdefault(defect,set())
+                        remaining=[s for s in options if s not in used]
+                        chosen=learning.choose("wan",review_model,kind,defect,remaining or options)
+                        used.add(chosen)
                         retry_scene["original_reference"]=chosen=="original"
                         decision=("wan",review_model,kind,defect,chosen)
                     if strategy["guidance"]:
                         feedback=(feedback+" "+strategy["guidance"]).strip()[:4000]
                 clip=Path(repaired if repaired is not None else generate(retry_scene,work,previous,feedback))
                 if not clip.is_file() or clip.stat().st_size==0:raise RuntimeError("Missing generated clip")
+                generated=time.monotonic()
                 verdict=review(scene,clip,accepted[-1] if accepted else None)
+                reviewed=time.monotonic()
                 if type(verdict.get("accepted")) is not bool or not isinstance(verdict.get("feedback"),str):
                     raise ValueError("Invalid reviewer response")
                 if decision:learning.record(*decision,verdict["accepted"])
                 feedback=verdict["feedback"][:4000]
-                record["attempts"].append({"clip":str(clip),"accepted":verdict["accepted"],"feedback":feedback,"repair":repaired is not None,"checks":verdict.get("checks",{}),"strategy":decision[-1] if decision else None})
+                record["attempts"].append({"clip":str(clip),"accepted":verdict["accepted"],"feedback":feedback,"repair":repaired is not None,"checks":verdict.get("checks",{}),"strategy":decision[-1] if decision else None,"production_seconds":round(generated-started,3),"review_seconds":round(reviewed-generated,3)})
                 save()
                 if verdict["accepted"]:
                     accepted.append(clip);break
