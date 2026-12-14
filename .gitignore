@@ -7,3 +7,6 @@ outputs/
 project.local.json
 production.local/
 workflow.local.json
+
+models.local/
+.venv/
