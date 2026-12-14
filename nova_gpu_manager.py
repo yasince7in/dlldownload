@@ -10,8 +10,12 @@ def is_oom(exc):
     message=str(exc).lower()
     return any(x in message for x in ("cuda out of memory","cuda error: out of memory","torch.outofmemoryerror","allocation on device"))
 
-def render_with_fallback(render,devices=None,release=None,observe=None):
+def render_with_fallback(render,devices=None,release=None,observe=None,history=None,mode="balanced"):
+    from nova_quality_selection import select_profiles
     profiles=candidates(detect() if devices is None else devices)
+    if history is not None:
+        first=select_profiles(profiles,history,mode)[0]
+        profiles=[first]+[p for p in profiles if p[0]*p[1]<first[0]*first[1]]
     for i,(width,height) in enumerate(profiles):
         if observe is None:
             try:return render(width,height)
@@ -33,4 +37,8 @@ def render_with_fallback(render,devices=None,release=None,observe=None):
             if not is_oom(exc) or i==len(profiles)-1:raise
             if release:release()
         finally:
-            observe({"width":width,"height":height,"seconds":time.monotonic()-started,"outcome":outcome,"gpu":telemetry.report()})
+            try:
+                observe({"width":width,"height":height,"seconds":time.monotonic()-started,"outcome":outcome,"gpu":telemetry.report()})
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("GPU observation failed")
