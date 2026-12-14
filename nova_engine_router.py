@@ -40,6 +40,7 @@ def generator(engine,reference=None,blender="blender",width=640,height=384,auto_
             final_frame(previous,source)
         name=upload_reference(engine,source) if source else None
         prompt=f'{scene["visual"]}. Camera: {scene["camera"]}. Lighting: {scene["lighting"]}'
+        if scene.get("environment_anchor"):prompt+=". Preserve the same setting, decor and lighting described here: "+scene["environment_anchor"]
         if speaker:prompt+=f". Single speaking subject: {speaker}. Close-up, natural facial expression and gestures; other characters off camera."
         if feedback:prompt+=". Correct these defects: "+feedback
         seed=secrets.randbits(32)
