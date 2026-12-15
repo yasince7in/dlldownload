@@ -78,7 +78,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
     def assess(scene,clip,previous):
         if resources:resources.release_video()
         try:
-            verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech,reference=(character_references or {}).get(scene.get('speaker')) or environment.reference(scene))
+            verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech,reference=(character_references or {}).get(scene.get('speaker')) or environment.anchor(scene) or environment.reference(scene))
         finally:
             if resources:resources.release_language(review_model)
         timing=verdict.get("speech") or {}
