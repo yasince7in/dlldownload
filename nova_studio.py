@@ -18,10 +18,32 @@ from nova_cast_store import CastStore
 CAST=CastStore(ROOT/"cast")
 JOBS={}
 LOCK=threading.Lock()
-PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}.brand{font-weight:800;letter-spacing:3px}.local{color:#a6b6a8;font-size:12px}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-2px}#archive{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}#archive p{background:#202230;padding:16px;border-radius:12px;overflow-wrap:anywhere}body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><header><span class="brand">NOVA / STUDIO</span><span class="local">Yerel çalışma alanı</span></header><h1>Hayalindeki sahneyi oluştur.</h1><p>Film üretim stüdyosu · Yerel video motoru</p><section><input id="projectTitle" placeholder="Yeni film adı"><button id="newProject">Proje oluştur</button><select id="project"><option value="">Bağımsız video</option></select><div id="scenes"></div></section><details><summary>Otomatik yönetmen</summary><textarea id="story" placeholder="Filmin hikayesini yaz"></textarea><input id="directorModel" placeholder="Kurulu Ollama model adı"><button id="plan">Sahneleri planla</button><div id="planResult"></div></details><details open><summary>Model Merkezi ve ilk kurulum</summary><p>İlk kullanımda aşağıdaki kontrolü çalıştırın. Eksik modeller kurulmadan video üretimi doğrulanmış sayılmaz.</p><p><a style="color:#b7a5ff" href="https://github.com/yasince7in/dlldownload" target="_blank" rel="noopener noreferrer">Kurulum belgeleri</a></p><button id="modelCheck">Kurulu modelleri kontrol et</button><pre id="modelReport" style="white-space:pre-wrap"></pre></details><section><h2>Nova Autopilot</h2><label>Film kadrosu <select id="filmCast" multiple size="4"></select></label><input id="reviewModel" placeholder="Kurulu görsel Ollama modeli"><label>Film kalitesi <select id="filmQuality"><option value="fast">Smart Fast</option><option value="balanced" selected>Balanced</option><option value="cinema">Cinema</option></select></label><label><input type="checkbox" id="filmLipRepair"> Deneysel dudak onarım adayı (yerel modeller gerekli)</label><button id="autoFilm">Hikayeden film oluştur</button><pre id="autoProgress" style="white-space:pre-wrap"></pre></section><input type="hidden" id="previous"><textarea id="prompt" placeholder="Bir sahne hayal et… Karakter, ortam, hareket ve kamera açısını tarif et."></textarea><p><label>Karakter referansı (PNG): <input id="reference" type="file" accept="image/png"></label></p><details><summary>Karakter kütüphanesi</summary><p><select id="cast"><option value="">Karakter seçilmedi</option></select></p><input id="castName" placeholder="Karakter adı"><textarea id="appearance" placeholder="Fiziksel görünüm"></textarea><input id="wardrobe" placeholder="Kıyafet"><input id="personality" placeholder="Kişilik"><input id="dialect" placeholder="Şive"><input id="voice" placeholder="Ses profili"><button id="saveCast">Yukarıdaki PNG ile karakter kaydet</button></details><p><label>Karakter diyaloğu (isteğe bağlı)</label><textarea id="dialogue" placeholder="Karakterin söyleyeceği sözler"></textarea><label><input type="checkbox" id="lipSync"> Dudak senkronizasyonu (yerel model gerekli)</label></p><p><label>Kamera: <select id="camera"><option value="static">Sabit</option><option value="orbit">Yörünge</option><option value="dolly_in">Yaklaşma</option><option value="dolly_out">Uzaklaşma</option><option value="tracking">Takip</option><option value="crane">Vinç</option><option value="pan">Panorama</option><option value="handheld">El kamerası</option><option value="product">Ürün çekimi</option><option value="fpv">Drone</option></select></label></p><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Sahne oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><h2>Video arşivi</h2><div id="archive"></div><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
+MODEL_JOB={"status":"Hazır"}
+PAGE="""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova Studio</title><style>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}.brand{font-weight:800;letter-spacing:3px}.local{color:#a6b6a8;font-size:12px}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-2px}#archive{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}#archive p{background:#202230;padding:16px;border-radius:12px;overflow-wrap:anywhere}body{background:#11121a;color:#eee;font:16px system-ui;max-width:760px;margin:60px auto;padding:20px}textarea,select,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #444;background:#202230;color:white;box-sizing:border-box}textarea{width:100%;min-height:140px}button{background:#7054dc;cursor:pointer}video{width:100%;margin-top:20px}small{color:#aaa}</style><header><span class="brand">NOVA / STUDIO</span><span class="local">Yerel çalışma alanı</span></header><h1>Hayalindeki sahneyi oluştur.</h1><p>Film üretim stüdyosu · Yerel video motoru</p><section><input id="projectTitle" placeholder="Yeni film adı"><button id="newProject">Proje oluştur</button><select id="project"><option value="">Bağımsız video</option></select><div id="scenes"></div></section><details><summary>Otomatik yönetmen</summary><textarea id="story" placeholder="Filmin hikayesini yaz"></textarea><input id="directorModel" placeholder="Kurulu Ollama model adı"><button id="plan">Sahneleri planla</button><div id="planResult"></div></details><details open><summary>Model Merkezi ve ilk kurulum</summary><p>İlk kullanımda aşağıdaki kontrolü çalıştırın. Eksik modeller kurulmadan video üretimi doğrulanmış sayılmaz.</p><p><a style="color:#b7a5ff" href="https://github.com/yasince7in/dlldownload" target="_blank" rel="noopener noreferrer">Kurulum belgeleri</a></p><button id="modelCheck">Kurulu modelleri kontrol et</button><button id="modelInstall">Wan modellerini kur / devam et</button><progress id="modelBar" max="100" value="0"></progress><pre id="modelInstallStatus" role="status"></pre><pre id="modelReport" style="white-space:pre-wrap"></pre></details><section><h2>Nova Autopilot</h2><label>Film kadrosu <select id="filmCast" multiple size="4"></select></label><input id="reviewModel" placeholder="Kurulu görsel Ollama modeli"><label>Film kalitesi <select id="filmQuality"><option value="fast">Smart Fast</option><option value="balanced" selected>Balanced</option><option value="cinema">Cinema</option></select></label><label><input type="checkbox" id="filmLipRepair"> Deneysel dudak onarım adayı (yerel modeller gerekli)</label><button id="autoFilm">Hikayeden film oluştur</button><pre id="autoProgress" style="white-space:pre-wrap"></pre></section><input type="hidden" id="previous"><textarea id="prompt" placeholder="Bir sahne hayal et… Karakter, ortam, hareket ve kamera açısını tarif et."></textarea><p><label>Karakter referansı (PNG): <input id="reference" type="file" accept="image/png"></label></p><details><summary>Karakter kütüphanesi</summary><p><select id="cast"><option value="">Karakter seçilmedi</option></select></p><input id="castName" placeholder="Karakter adı"><textarea id="appearance" placeholder="Fiziksel görünüm"></textarea><input id="wardrobe" placeholder="Kıyafet"><input id="personality" placeholder="Kişilik"><input id="dialect" placeholder="Şive"><input id="voice" placeholder="Ses profili"><button id="saveCast">Yukarıdaki PNG ile karakter kaydet</button></details><p><label>Karakter diyaloğu (isteğe bağlı)</label><textarea id="dialogue" placeholder="Karakterin söyleyeceği sözler"></textarea><label><input type="checkbox" id="lipSync"> Dudak senkronizasyonu (yerel model gerekli)</label></p><p><label>Kamera: <select id="camera"><option value="static">Sabit</option><option value="orbit">Yörünge</option><option value="dolly_in">Yaklaşma</option><option value="dolly_out">Uzaklaşma</option><option value="tracking">Takip</option><option value="crane">Vinç</option><option value="pan">Panorama</option><option value="handheld">El kamerası</option><option value="product">Ürün çekimi</option><option value="fpv">Drone</option></select></label></p><p><select id="quality"><option value="preview">Hafif ön izleme</option><option value="standard">Standart</option></select> <button id="go">Sahne oluştur</button></p><p id="status" role="status"></p><video id="video" controls hidden></video><h2>Video arşivi</h2><div id="archive"></div><small>İlk üretim model yükleme nedeniyle uzun sürebilir.</small><script>
 const go=document.querySelector('#go'),status=document.querySelector('#status'),video=document.querySelector('#video');
 document.querySelector('#autoFilm').onclick=async()=>{let b=document.querySelector('#autoFilm'),p=document.querySelector('#autoProgress');b.disabled=true;go.disabled=true;try{let r=await fetch('/autopilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({story:document.querySelector('#story').value,model:document.querySelector('#directorModel').value,review_model:document.querySelector('#reviewModel').value,quality_mode:document.querySelector('#filmQuality').value,experimental_lip_repair:document.querySelector('#filmLipRepair').checked,cast_ids:Array.from(document.querySelector('#filmCast').selectedOptions,o=>o.value),lip_sync:document.querySelector('#lipSync').checked})}),j=await r.json();if(!r.ok)throw Error(j.error);while(true){await new Promise(r=>setTimeout(r,2000));let s=await(await fetch('/jobs/'+j.id)).json();p.textContent=s.error||s.status;if(s.progress){for(let scene of s.progress.scenes||[]){p.textContent+='\\nSahne '+(scene.index+1)+': '+scene.attempts.map(a=>(a.accepted?'Kabul edildi':a.feedback)+(a.quality_metrics?.lip_repair?' | Dudak onarımı: '+({candidate_available:'Aday hazır',original_retained:'Orijinal korundu',failed:'Başarısız'}[a.quality_metrics.lip_repair.status]||'Belirsiz'):'')).join(' / ')}}if(s.status==='Tamamlandı'){video.src='/video/'+j.id;video.hidden=false;await archive();break}if(s.status==='Hata')break}}catch(e){p.textContent=e.message}finally{b.disabled=false;go.disabled=false}};
 document.querySelector('#modelCheck').onclick=async()=>{let p=document.querySelector('#modelReport');try{let r=await fetch('/models'),data=await r.json();if(!r.ok)throw Error(data.error);p.textContent=data.wan.map(x=>x.path+' : '+x.status).join('\\n')+'\\nOllama: '+data.ollama_models.join(', ')+'\\nBoş disk: '+(data.disk_free_bytes/1073741824).toFixed(1)+' GiB\\nPiper: '+(data.piper_executable?'Var':'Yok')+'\\nSes profilleri: '+data.voice_profiles.join(', ')+'\\nLip sync yapılandırması: '+(data.lipsync_config_present?'Var':'Yok')+'\\nYüz modeli: '+(data.face_landmark_present?'Var':'Yok')+'\\n'+Object.entries(data.local_dependencies||{}).map(([k,v])=>k+': '+(v?'Var':'Yok')).join('\\n');let h=data.hardware;if(h){let missing=Object.entries(h.tools||{}).filter(([k,v])=>!v).map(([k])=>k);p.textContent+='\\n\\nPATH üzerinde bulunamayan araçlar: '+(missing.join(', ')||'Yok')+'\\nNot: Özel klasöre kurulmuş araçlar bu listede eksik görünebilir.';p.textContent+='\\n\\nDonanım: '+h.platform+' | Python '+h.python+'\\nRAM: '+(h.ram_total_bytes==null?'Bilinmiyor':(h.ram_total_bytes/1073741824).toFixed(1)+' GiB')+'\\nGPU: '+(h.nvidia_gpus.map(g=>g.name+' | '+g.free_mib+'/'+g.total_mib+' MiB boş').join(', ')||'Algılanmadı')+'\\nSürücü: '+(h.gpu_driver_version||'Bilinmiyor')+'\\nTahmini profiller: '+(h.production_recommendation.profiles.map(p=>p.width+'×'+p.height).join(', ')||'Bilinmiyor')+'\\nGerçek üretim testi gerekli.'}}catch(e){p.textContent=e.message}};
+const installButton=document.querySelector('#modelInstall');
+async function modelPoll(){
+  try{
+    let r=await fetch('/models/install'),j=await r.json();
+    if(!r.ok)throw Error(j.error);
+    installButton.disabled=j.status==='İndiriliyor';
+    let p=j.progress||{},pct=p.overall_total?100*p.overall_bytes/p.overall_total:0;
+    document.querySelector('#modelBar').value=j.status==='Tamamlandı'?100:pct;
+    document.querySelector('#modelInstallStatus').textContent=[j.status,p.path,p.status,p.overall_total?pct.toFixed(1)+'%':'',j.error].filter(Boolean).join(' | ');
+  }catch(e){document.querySelector('#modelInstallStatus').textContent=e.message}
+}
+installButton.onclick=async()=>{
+  if(!confirm('Wan modelleri internet üzerinden indirilecek ve disk alanı kullanılacak. Devam edilsin mi?'))return;
+  installButton.disabled=true;
+  try{
+    let r=await fetch('/models/install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})}),j=await r.json();
+    if(!r.ok)throw Error(j.error);
+    await modelPoll();
+  }catch(e){document.querySelector('#modelInstallStatus').textContent=e.message;installButton.disabled=false}
+};
+modelPoll();setInterval(modelPoll,2000);
 async function casts(){let el=document.querySelector('#cast'),old=el.value;el.replaceChildren(new Option('Karakter seçilmedi',''));let multi=document.querySelector('#filmCast'),selected=new Set(Array.from(multi.selectedOptions,o=>o.value));multi.replaceChildren();for(let p of await(await fetch('/cast')).json()){el.add(new Option(p.name,p.id));multi.add(new Option(p.name,p.id,false,selected.has(p.id)))}el.value=old}
 casts().catch(e=>status.textContent=e.message);
 document.querySelector('#saveCast').onclick=async()=>{try{let file=document.querySelector('#reference').files[0];if(!file||file.size>8*1024*1024)throw Error('PNG seçin (en fazla 8 MB)');let reference=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)});let profile={name:document.querySelector('#castName').value,appearance:document.querySelector('#appearance').value,wardrobe:document.querySelector('#wardrobe').value,personality:document.querySelector('#personality').value,dialect:document.querySelector('#dialect').value,voice_id:document.querySelector('#voice').value};let r=await fetch('/cast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile,reference})}),p=await r.json();if(!r.ok)throw Error(p.error);await casts();document.querySelector('#cast').value=p.id;document.querySelector('#reference').value='';status.textContent='Karakter kaydedildi'}catch(e){status.textContent=e.message}};
@@ -84,12 +106,27 @@ def auto_worker(job,spec,cast,references):
     except Exception as exc:
         with LOCK:JOBS[job]={"status":"Hata","error":str(exc)}
 
+def model_install_worker():
+    try:
+        import os
+        from nova_wan_setup import setup
+        root=Path(os.environ.get("NOVA_HOME",str(Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"NovaStudio")))/"ComfyUI"
+        def progress(event):
+            with LOCK: MODEL_JOB["progress"]=dict(event)
+        setup(root,resumable=True,progress=progress)
+        with LOCK: MODEL_JOB["status"]="Tamamlandı"
+    except Exception as exc:
+        with LOCK: MODEL_JOB.update(status="Hata",error=str(exc))
+
 class Handler(BaseHTTPRequestHandler):
     def send(self,data,status=200,kind="application/json"):
         if not isinstance(data,bytes): data=json.dumps(data,ensure_ascii=False).encode()
         self.send_response(status);self.send_header("Content-Type",kind);self.send_header("Content-Length",str(len(data)));self.end_headers();self.wfile.write(data)
     def do_GET(self):
         if self.path=="/": return self.send(PAGE.encode(),kind="text/html; charset=utf-8")
+        if self.path=="/models/install":
+            with LOCK: result=dict(MODEL_JOB)
+            return self.send(result)
         if self.path=="/models":
             try:
                 import os
@@ -134,6 +171,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send((ROOT/(job+".mp4")).read_bytes(),kind="video/mp4")
         self.send({"error":"Bulunamadı"},404)
     def do_POST(self):
+        if self.path=="/models/install":
+            if self.headers.get("Origin")!="http://127.0.0.1:8765":return self.send({"error":"İstek reddedildi"},403)
+            try:
+                size=int(self.headers.get("Content-Length",0))
+                if not 0<size<=1024 or json.loads(self.rfile.read(size))!={"confirm":True}:raise ValueError("Kurulum onayı gerekli")
+            except (ValueError,TypeError):return self.send({"error":"Kurulum onayı gerekli"},400)
+            with LOCK:
+                if MODEL_JOB["status"]=="İndiriliyor" or any(j["status"]=="Üretiliyor" for j in JOBS.values()):return self.send({"error":"Başka işlem devam ediyor"},409)
+                MODEL_JOB.clear();MODEL_JOB["status"]="İndiriliyor"
+            try: threading.Thread(target=model_install_worker,daemon=True).start()
+            except Exception as exc:
+                with LOCK: MODEL_JOB.update(status="Hata",error=str(exc))
+                return self.send({"error":"Kurulum başlatılamadı"},500)
+            return self.send({"status":"İndiriliyor"},202)
         if self.path=="/autopilot" and self.headers.get("Origin")=="http://127.0.0.1:8765":
             try:
                 size=int(self.headers.get("Content-Length",0))
@@ -157,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
                 if spec.get("lip_sync") and not (ROOT/"lipsync.json").is_file():raise ValueError("Lip sync yapılandırması gerekli")
             except (ValueError,KeyError,TypeError,OSError) as exc:return self.send({"error":str(exc)},400)
             with LOCK:
-                if any(j["status"]=="Üretiliyor" for j in JOBS.values()):return self.send({"error":"Üretim zaten devam ediyor"},409)
+                if MODEL_JOB["status"]=="İndiriliyor" or any(j["status"]=="Üretiliyor" for j in JOBS.values()):return self.send({"error":"Üretim zaten devam ediyor"},409)
                 job=uuid.uuid4().hex;JOBS[job]={"status":"Üretiliyor"}
             threading.Thread(target=auto_worker,args=(job,spec,cast,reference),daemon=True).start()
             return self.send({"id":job},202)
@@ -216,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
         try: prompt=apply_camera(prompt,spec.get("camera","static"))
         except ValueError as exc: return self.send({"error":str(exc)},400)
         with LOCK:
-            if any(j["status"]=="Üretiliyor" for j in JOBS.values()): return self.send({"error":"Üretim zaten devam ediyor"},409)
+            if MODEL_JOB["status"]=="İndiriliyor" or any(j["status"]=="Üretiliyor" for j in JOBS.values()): return self.send({"error":"Üretim zaten devam ediyor"},409)
             project=spec.get("project") or None;scene=None
             previous=spec.get("previous") or None
             if previous:
