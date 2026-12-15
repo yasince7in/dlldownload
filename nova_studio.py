@@ -31,7 +31,7 @@ async function modelPoll(){
     installButton.disabled=j.status==='İndiriliyor';
     let p=j.progress||{},pct=p.overall_total?100*p.overall_bytes/p.overall_total:0;
     document.querySelector('#modelBar').value=j.status==='Tamamlandı'?100:pct;
-    document.querySelector('#modelInstallStatus').textContent=[j.status,p.path,p.status,p.overall_total?pct.toFixed(1)+'%':'',j.error].filter(Boolean).join(' | ');
+    document.querySelector('#modelInstallStatus').textContent=[j.status,p.path,p.status,p.overall_total?pct.toFixed(1)+'%':'',p.overall_total?(p.overall_bytes/1073741824).toFixed(2)+' / '+(p.overall_total/1073741824).toFixed(2)+' GiB':'',j.status==='İndiriliyor'&&p.status==='downloading'&&p.bytes_per_second!=null?(p.bytes_per_second/1048576).toFixed(2)+' MiB/sn':'',j.status==='İndiriliyor'&&p.status==='downloading'&&p.eta_seconds!=null?'Tahmini '+Math.ceil(p.eta_seconds/60)+' dk':'',j.error].filter(Boolean).join(' | ');
   }catch(e){document.querySelector('#modelInstallStatus').textContent=e.message}
 }
 installButton.onclick=async()=>{
@@ -106,13 +106,40 @@ def auto_worker(job,spec,cast,references):
     except Exception as exc:
         with LOCK:JOBS[job]={"status":"Hata","error":str(exc)}
 
+class DownloadRate:
+    def __init__(self):
+        self.previous=None
+        self.rate=None
+
+    def update(self,event,now):
+        result=dict(event)
+        key=event["path"]
+        count=event["bytes"]
+        if event["status"]!="downloading":
+            self.previous=None
+            self.rate=None
+        elif self.previous is None or self.previous[0]!=key or count<self.previous[1]:
+            self.previous=(key,count,now)
+            self.rate=None
+        else:
+            _,before,then=self.previous
+            if now-then>=1:
+                sample=(count-before)/(now-then)
+                self.rate=sample if self.rate is None else 0.3*sample+0.7*self.rate
+                self.previous=(key,count,now)
+        result["bytes_per_second"]=self.rate
+        result["eta_seconds"]=(event["overall_total"]-event["overall_bytes"])/self.rate if self.rate and self.rate>0 else None
+        return result
+
 def model_install_worker():
     try:
         import os
         from nova_wan_setup import setup
         root=Path(os.environ.get("NOVA_HOME",str(Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"NovaStudio")))/"ComfyUI"
+        import time
+        rate=DownloadRate()
         def progress(event):
-            with LOCK: MODEL_JOB["progress"]=dict(event)
+            with LOCK: MODEL_JOB["progress"]=rate.update(event,time.monotonic())
         setup(root,resumable=True,progress=progress)
         with LOCK: MODEL_JOB["status"]="Tamamlandı"
     except Exception as exc:
