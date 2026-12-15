@@ -91,9 +91,10 @@ def local_whisper_model():
     import os
     import importlib.util
     configured=os.environ.get("NOVA_WHISPER_MODEL")
-    if not configured:
+    default=ROOT/"models"/"whisper"
+    if not configured and not default.exists():
         return None
-    path=Path(configured).expanduser().resolve()
+    path=Path(configured or default).expanduser().resolve()
     if not path.is_dir() or not (path/"model.bin").is_file():
         raise ValueError("NOVA_WHISPER_MODEL geçerli yerel Whisper klasörü olmalı")
     if importlib.util.find_spec("faster_whisper") is None:
