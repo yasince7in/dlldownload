@@ -64,7 +64,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
     memory=Memory(memory_path or Path.home()/"NovaVideos"/"experience.sqlite3")
     from nova_environment_memory import EnvironmentMemory
     environment=EnvironmentMemory(folder/"environment_memory")
-    generate=generator(engine,reference,auto_quality=True,character_references=character_references,environment_memory=environment,quality_mode=quality_mode)
+    generate=generator(engine,reference,auto_quality=True,character_references=character_references,environment_memory=environment,quality_mode=quality_mode,release=resources.release_video if resources else None)
     def scope(scene):
         return "blender_fire" if scene.get("kind")=="fire_asset" else "wan"
     def remembered_generate(scene,work,previous,feedback):
