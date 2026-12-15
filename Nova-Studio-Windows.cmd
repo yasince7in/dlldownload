@@ -1,13 +1,16 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-where py >nul 2>nul
-if errorlevel 1 (
-  echo Python 3.12 gerekli: https://www.python.org/downloads/windows/
-  goto fail
-)
 py -3.12 -c "import sys" >nul 2>nul
-if errorlevel 1 goto fail
+if errorlevel 1 (
+  where winget >nul 2>nul
+  if errorlevel 1 goto fail
+  winget install --id Python.Python.3.12 --exact --source winget
+  if errorlevel 1 goto fail
+  echo Python kuruldu. PATH yenilenmesi icin bu dosyayi yeniden acin.
+  pause
+  exit /b 0
+)
 if not exist ".venv\Scripts\python.exe" (
   py -3.12 -m venv ".venv"
   if errorlevel 1 goto fail
@@ -19,8 +22,13 @@ if errorlevel 1 (
 )
 where ffmpeg >nul 2>nul
 if errorlevel 1 (
-  echo FFmpeg PATH icinde bulunamadi.
-  goto fail
+  where winget >nul 2>nul
+  if errorlevel 1 goto fail
+  winget install --id Gyan.FFmpeg --exact --source winget
+  if errorlevel 1 goto fail
+  echo FFmpeg kuruldu. PATH yenilenmesi icin bu dosyayi yeniden acin.
+  pause
+  exit /b 0
 )
 where ffprobe >nul 2>nul
 if errorlevel 1 goto fail
