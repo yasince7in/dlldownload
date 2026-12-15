@@ -7,7 +7,9 @@ def select_profiles(eligible,history,mode="balanced"):
     records={(r["width"],r["height"]):r for r in history}
     def unreliable(p):
         r=records.get(p,{})
-        return r.get("attempts",0)>=3 and r.get("rendered",0)*2<r["attempts"]
+        attempts=r.get("attempts",0)
+        oom=r.get("oom_attempts",0)
+        return (oom>=2 and oom*2>=attempts) or (attempts>=3 and r.get("rendered",0)*2<attempts)
     import math
     def measured_time(p):
         r=records.get(p,{})
