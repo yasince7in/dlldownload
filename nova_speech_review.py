@@ -30,6 +30,7 @@ class SpeechReviewer:
         actual=" ".join(s.text.strip() for s in segments)
         result=compare(expected,actual)
         result["speech_intervals"]=[{"start":round(float(s.start),3),"end":round(float(s.end),3),"text":s.text.strip()} for s in segments if hasattr(s,"start") and hasattr(s,"end")]
-        result["accepted"]=result["word_error_rate"]<=threshold
-        result["feedback"]="" if result["accepted"] else "Speech transcription differs from intended dialogue; verify pronunciation and regenerate audio."
+        result["verification_status"]="verified" if tokens(actual) else "no_speech_detected"
+        result["accepted"]=bool(tokens(actual)) and result["word_error_rate"]<=threshold
+        result["feedback"]="" if result["accepted"] else ("No intelligible speech detected; regenerate audio." if not tokens(actual) else "Speech transcription differs from intended dialogue; verify pronunciation and regenerate audio.")
         return result
