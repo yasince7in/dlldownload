@@ -24,30 +24,31 @@ def install(root,asset,opener=urlopen):
     url=asset["url"]
     if urlsplit(url).scheme!="https": raise ValueError("HTTPS required")
     dest.parent.mkdir(parents=True,exist_ok=True)
-    if dest.is_file() and dest.stat().st_size==size and digest(dest)==checksum:
-        return {"status":"cached","path":str(dest)}
-    if shutil.disk_usage(dest.parent).free<size+64*1024*1024:
-        raise OSError("Insufficient disk space")
-    temp=None
-    try:
-        with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False) as f:
-            temp=Path(f.name)
-            h=hashlib.sha256()
-            count=0
-            with opener(url,timeout=60) as response:
-                if urlsplit(response.geturl()).scheme!="https": raise ValueError("Unsafe redirect")
-                while True:
-                    block=response.read(1024*1024)
-                    if not block: break
-                    count+=len(block)
-                    if count>size: raise ValueError("Asset exceeds expected size")
-                    h.update(block)
-                    f.write(block)
-            if count!=size or h.hexdigest()!=checksum: raise ValueError("Model integrity check failed")
-        temp.replace(dest)
-        return {"status":"installed","path":str(dest)}
-    finally:
-        if temp is not None: temp.unlink(missing_ok=True)
+    with model_lock(dest):
+        if dest.is_file() and dest.stat().st_size==size and digest(dest)==checksum:
+            return {"status":"cached","path":str(dest)}
+        if shutil.disk_usage(dest.parent).free<size+64*1024*1024:
+            raise OSError("Insufficient disk space")
+        temp=None
+        try:
+            with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False) as f:
+                temp=Path(f.name)
+                h=hashlib.sha256()
+                count=0
+                with opener(url,timeout=60) as response:
+                    if urlsplit(response.geturl()).scheme!="https": raise ValueError("Unsafe redirect")
+                    while True:
+                        block=response.read(1024*1024)
+                        if not block: break
+                        count+=len(block)
+                        if count>size: raise ValueError("Asset exceeds expected size")
+                        h.update(block)
+                        f.write(block)
+                if count!=size or h.hexdigest()!=checksum: raise ValueError("Model integrity check failed")
+            temp.replace(dest)
+            return {"status":"installed","path":str(dest)}
+        finally:
+            if temp is not None: temp.unlink(missing_ok=True)
 
 
 from contextlib import contextmanager
@@ -82,8 +83,6 @@ def install_resumable(root,asset,opener=urlopen,progress=None):
     if root not in dest.parents or not re.fullmatch("[0-9a-f]{64}",checksum) or type(size) is not int or size<=0 or urlsplit(url).scheme!="https":
         raise ValueError("Invalid asset metadata")
     dest.parent.mkdir(parents=True,exist_ok=True)
-    if dest.is_file() and dest.stat().st_size==size and digest(dest)==checksum:
-        return {"status":"cached","path":str(dest)}
     def notify(status,count):
         if progress:
             try:progress({"path":asset["path"],"status":status,"bytes":count,"total":size})
