@@ -31,7 +31,13 @@ def ensure(root,python,timeout=120,probe=ready,spawn=subprocess.Popen):
             time.sleep(1)
         raise TimeoutError(f"ComfyUI startup timed out; see {log_path}")
     except BaseException:
-        if process.poll() is None:process.terminate()
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=10)
         raise
 
 if __name__=="__main__":
