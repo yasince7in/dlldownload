@@ -20,14 +20,16 @@ def ensure(root,python,timeout=120,probe=ready,spawn=subprocess.Popen):
     python=Path(python).resolve()
     if not (root/"main.py").is_file() or not python.is_file():
         raise FileNotFoundError("ComfyUI main.py or Python executable missing")
-    process=spawn([str(python),str(root/"main.py"),"--listen","127.0.0.1","--port","8188"],cwd=str(root))
+    log_path=root/"nova-engine.log"
+    with log_path.open("ab") as log:
+        process=spawn([str(python),str(root/"main.py"),"--listen","127.0.0.1","--port","8188"],cwd=str(root),stdout=log,stderr=subprocess.STDOUT)
     deadline=time.monotonic()+timeout
     try:
         while time.monotonic()<deadline:
-            if process.poll() is not None:raise RuntimeError("ComfyUI exited during startup")
+            if process.poll() is not None:raise RuntimeError(f"ComfyUI exited during startup; see {log_path}")
             if probe():return process
             time.sleep(1)
-        raise TimeoutError("ComfyUI startup timed out")
+        raise TimeoutError(f"ComfyUI startup timed out; see {log_path}")
     except BaseException:
         if process.poll() is None:process.terminate()
         raise
