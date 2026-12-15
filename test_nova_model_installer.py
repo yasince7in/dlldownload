@@ -70,4 +70,24 @@ class LockRegressionTest(unittest.TestCase):
         self.assertIn("verifying", events)
         self.assertEqual(events[-1], "cached")
 
+class RestartDiskTest(unittest.TestCase):
+    def test_restart_reuses_partial_disk_space(self):
+        from nova_model_installer import install_resumable
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        class FullResponse(Response):
+            def getcode(self): return 200
+        data=b"verified model"
+        checksum=hashlib.sha256(data).hexdigest()
+        asset={"path":"model.bin","url":"https://example.com/model","size":len(data),"sha256":checksum}
+        with tempfile.TemporaryDirectory() as root:
+            partial=Path(root)/("model.bin."+checksum+".part")
+            partial.write_bytes(data[:5])
+            free=64*1024*1024+len(data)-5
+            with patch("nova_model_installer.shutil.disk_usage",return_value=SimpleNamespace(free=free)):
+                result=install_resumable(root,asset,lambda *a,**k:FullResponse(data))
+            self.assertEqual(result["status"],"installed")
+            self.assertEqual((Path(root)/"model.bin").read_bytes(),data)
+            self.assertFalse(partial.exists())
+
 if __name__=="__main__": unittest.main()
