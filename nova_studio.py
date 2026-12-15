@@ -149,7 +149,7 @@ def model_install_worker():
     try:
         import os
         from nova_wan_setup import setup
-        root=Path(os.environ.get("NOVA_HOME",str(Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"NovaStudio")))/"ComfyUI"
+        root=Path(os.environ.get("NOVA_COMFY_ROOT") or str(Path(os.environ.get("NOVA_HOME",str(Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"NovaStudio")))/"ComfyUI"))
         import time
         rate=DownloadRate()
         def progress(event):
@@ -182,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 import os
                 from nova_model_center import inventory
-                root=Path(os.environ.get("NOVA_HOME",str(Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"NovaStudio")))/"ComfyUI"
+                root=Path(os.environ.get("NOVA_COMFY_ROOT") or str(Path(os.environ.get("NOVA_HOME",str(Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"NovaStudio")))/"ComfyUI"))
                 from nova_preflight import inspect
                 data=inventory(root)
                 data["hardware"]=inspect(root)
