@@ -33,7 +33,11 @@ if errorlevel 1 (
 where ffprobe >nul 2>nul
 if errorlevel 1 goto fail
 echo Nova Studio: http://127.0.0.1:8765
-echo ComfyUI ve model dosyalari ayrica hazir olmalidir.
+if not defined NOVA_COMFY_ROOT set "NOVA_COMFY_ROOT=%~dp0ComfyUI"
+if not defined NOVA_COMFY_PYTHON set "NOVA_COMFY_PYTHON=%NOVA_COMFY_ROOT%\.venv\Scripts\python.exe"
+".venv\Scripts\python.exe" nova_local_engine.py "%NOVA_COMFY_ROOT%" "%NOVA_COMFY_PYTHON%"
+if errorlevel 1 goto fail
+echo ComfyUI hazir. Model dosyalarini Studio icinden kontrol edin.
 ".venv\Scripts\python.exe" nova_studio.py
 if errorlevel 1 goto fail
 exit /b 0
