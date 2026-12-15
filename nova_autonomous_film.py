@@ -78,7 +78,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
     def assess(scene,clip,previous):
         if resources:resources.release_video()
         try:
-            verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech,reference=environment.reference(scene) or (character_references or {}).get(scene.get('speaker')))
+            verdict=review(scene,clip,previous,model=review_model,speech_reviewer=speech,reference=(character_references or {}).get(scene.get('speaker')) or environment.reference(scene))
         finally:
             if resources:resources.release_language(review_model)
         timing=verdict.get("speech") or {}
@@ -131,7 +131,7 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
                 except Exception:
                     import logging
                     logging.getLogger(__name__).exception("Quality memory unavailable")
-        if verdict["accepted"]:environment.remember(scene,clip)
+        if verdict["accepted"] and all(checks.get(k)=="pass" for k in ("identity","wardrobe","environment")):environment.remember(scene,clip)
         memory.record(scope(scene),review_model,scene,verdict)
         return verdict
     repair_attempts={}
