@@ -139,7 +139,10 @@ def model_install_worker():
         import time
         rate=DownloadRate()
         def progress(event):
-            with LOCK: MODEL_JOB["progress"]=rate.update(event,time.monotonic())
+            with LOCK:
+                now=time.monotonic()
+                MODEL_JOB["progress"]=rate.update(event,now)
+                MODEL_JOB["last_progress_at"]=now
         setup(root,resumable=True,progress=progress)
         with LOCK: MODEL_JOB["status"]="Tamamlandı"
     except Exception as exc:
@@ -152,7 +155,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path=="/": return self.send(PAGE.encode(),kind="text/html; charset=utf-8")
         if self.path=="/models/install":
+            import time
             with LOCK: result=dict(MODEL_JOB)
+            last=result.pop("last_progress_at",None)
+            if result["status"]=="İndiriliyor" and last is not None and time.monotonic()-last>10:
+                p=dict(result.get("progress",{}))
+                p.update(bytes_per_second=None,eta_seconds=None)
+                if p.get("status")=="downloading":p["status"]="Bağlantı / veri bekleniyor"
+                result["progress"]=p
             return self.send(result)
         if self.path=="/models":
             try:
