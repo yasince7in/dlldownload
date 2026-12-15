@@ -34,6 +34,7 @@ def render_with_fallback(render,devices=None,release=None,observe=None,history=N
             outcome='rendered'
             return result
         except RuntimeError as exc:
+            if is_oom(exc):outcome="oom"
             if not is_oom(exc) or i==len(profiles)-1:raise
             if release:release()
         finally:
