@@ -17,6 +17,10 @@ def install(root,revision,runner=subprocess.run):
     origin=run(["git","-C",str(root),"remote","get-url","origin"],capture_output=True,text=True).stdout.strip()
     if origin not in ("https://github.com/comfyanonymous/ComfyUI.git","https://github.com/Comfy-Org/ComfyUI.git"):
         raise ValueError("Unexpected ComfyUI repository origin")
+    dirty=run(["git","-C",str(root),"status","--porcelain","--untracked-files=no"],capture_output=True,text=True).stdout.strip()
+    if dirty:
+        raise RuntimeError("ComfyUI has local modifications; installation stopped")
+    run(["git","-C",str(root),"fetch","origin",revision])
     run(["git","-C",str(root),"checkout","--detach",revision])
     env=root/".venv"
     python=env/("Scripts/python.exe" if sys.platform=="win32" else "bin/python")
@@ -24,6 +28,7 @@ def install(root,revision,runner=subprocess.run):
         run([sys.executable,"-m","venv",str(env)])
     run([str(python),"-m","pip","install","torch","torchvision","torchaudio","--index-url","https://download.pytorch.org/whl/cu128"])
     run([str(python),"-m","pip","install","-r",str(root/"requirements.txt")])
+    run([str(python),"-m","pip","check"])
     run([str(python),"-c","import torch; assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.cuda.get_device_name(0))"])
     return python
 
