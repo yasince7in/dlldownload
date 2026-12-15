@@ -10,7 +10,8 @@ def ready(opener=urlopen):
     try:
         with opener("http://127.0.0.1:8188/system_stats",timeout=2) as response:
             data=json.load(response)
-        return isinstance(data,dict) and "system" in data and "devices" in data
+        return (isinstance(data,dict) and isinstance(data.get("system"),dict)
+                and isinstance(data.get("devices"),list))
     except (OSError,ValueError):
         return False
 
