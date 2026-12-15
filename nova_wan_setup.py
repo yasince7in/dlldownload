@@ -1,5 +1,6 @@
 import argparse
 import json
+import tempfile
 from pathlib import Path
 from urllib.request import urlopen
 from nova_model_registry import resolve
@@ -8,6 +9,18 @@ from nova_model_installer import install, install_with_retry
 REPO="Comfy-Org/Wan_2.2_ComfyUI_Repackaged"
 FILES={"diffusion_models/wan2.2_ti2v_5B_fp16.safetensors","vae/wan2.2_vae.safetensors","text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"}
 WORKFLOW="https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_wan2_2_5B_ti2v.json"
+
+def atomic_json(dest,data):
+    dest=Path(dest)
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    temp=None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=dest.parent,delete=False) as handle:
+            temp=Path(handle.name)
+            json.dump(data,handle,indent=2)
+        temp.replace(dest)
+    finally:
+        if temp is not None:temp.unlink(missing_ok=True)
 
 def setup(root,resumable=False,progress=None):
     root=Path(root)
@@ -39,8 +52,8 @@ def setup(root,resumable=False,progress=None):
     if not isinstance(workflow.get("nodes"),list): raise ValueError("Invalid UI workflow")
     dest=root/"user/default/workflows/Nova-Wan22.json"
     dest.parent.mkdir(parents=True,exist_ok=True)
-    dest.write_text(json.dumps(workflow),encoding="utf-8")
-    (root/"nova-wan-model-lock.json").write_text(json.dumps({"revision":revision,"assets":assets},indent=2),encoding="utf-8")
+    atomic_json(dest,workflow)
+    atomic_json(root/"nova-wan-model-lock.json",{"revision":revision,"encoder_revision":encoder_revision,"assets":assets})
     print("Open this workflow in ComfyUI:",dest)
 
 if __name__=="__main__":
