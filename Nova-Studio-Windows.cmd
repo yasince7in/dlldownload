@@ -55,6 +55,11 @@ if errorlevel 1 (
 ".venv\Scripts\python.exe" nova_install_comfy.py "%NOVA_COMFY_ROOT%" --revision "%NOVA_COMFY_REVISION%"
 if errorlevel 1 goto fail
 :start_engine
+if not exist "%NOVA_COMFY_PYTHON%" (
+  echo ComfyUI Python bulunamadi: "%NOVA_COMFY_PYTHON%"
+  echo NOVA_COMFY_PYTHON ayarini kontrol edin.
+  goto fail
+)
 ".venv\Scripts\python.exe" nova_local_engine.py "%NOVA_COMFY_ROOT%" "%NOVA_COMFY_PYTHON%"
 if errorlevel 1 goto fail
 :engine_ready
