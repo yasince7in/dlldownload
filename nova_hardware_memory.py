@@ -12,8 +12,8 @@ class HardwareMemory:
             db.execute("INSERT INTO hardware_runs VALUES(?,?,?,?,?,?,?)",(hardware,model,event["width"],event["height"],event["seconds"],event["outcome"],json.dumps(event["gpu"],allow_nan=False)))
     def profiles(self,hardware,model):
         with sqlite3.connect(self.path) as db:
-            rows=db.execute("SELECT width,height,COUNT(*),SUM(outcome='rendered'),AVG(CASE WHEN outcome='rendered' THEN seconds END) FROM hardware_runs WHERE hardware=? AND model=? GROUP BY width,height ORDER BY width*height DESC",(hardware,model)).fetchall()
-        return [dict(width=w,height=h,attempts=n,rendered=s,mean_seconds=t) for w,h,n,s,t in rows]
+            rows=db.execute("SELECT width,height,COUNT(*),SUM(outcome='rendered'),AVG(CASE WHEN outcome='rendered' THEN seconds END),SUM(outcome='oom') FROM hardware_runs WHERE hardware=? AND model=? GROUP BY width,height ORDER BY width*height DESC",(hardware,model)).fetchall()
+        return [dict(width=w,height=h,attempts=n,rendered=s,mean_seconds=t,oom_attempts=o) for w,h,n,s,t,o in rows]
 
     def record_quality(self,hardware,model,width,height,accepted,checks):
         if type(accepted) is not bool:
