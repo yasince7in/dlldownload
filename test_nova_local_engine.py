@@ -37,3 +37,33 @@ class LocalEngineTest(unittest.TestCase):
             spawn=Mock(return_value=process)
             self.assertIs(ensure(root,python,probe=Mock(side_effect=[False,True]),spawn=spawn),process)
             self.assertIn("127.0.0.1",spawn.call_args.args[0])
+
+    def test_timeout_terminates_and_waits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"main.py").touch()
+            python=root/"python"
+            python.touch()
+            process=Mock()
+            process.poll.return_value=None
+            with self.assertRaisesRegex(TimeoutError,"nova-engine.log"):
+                ensure(root,python,timeout=0,probe=lambda:False,spawn=Mock(return_value=process))
+            process.terminate.assert_called_once()
+            process.wait.assert_called_once_with(timeout=10)
+            process.kill.assert_not_called()
+            self.assertTrue((root/"nova-engine.log").is_file())
+
+    def test_timeout_escalates_to_kill(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"main.py").touch()
+            python=root/"python"
+            python.touch()
+            process=Mock()
+            process.poll.return_value=None
+            process.wait.side_effect=[subprocess.TimeoutExpired("engine",10),0]
+            with self.assertRaises(TimeoutError):
+                ensure(root,python,timeout=0,probe=lambda:False,spawn=Mock(return_value=process))
+            process.kill.assert_called_once()
+            self.assertEqual(process.wait.call_count,2)
