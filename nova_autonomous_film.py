@@ -7,6 +7,11 @@ from nova_review import review
 from nova_autopilot import run
 from nova_audio_assembly import assemble
 
+def repair_voice_profiles(profiles,attempt):
+    """Vary pacing without changing the pinned model or speaker identity."""
+    factor=(1.10,0.92,1.18)[min(max(attempt,0),2)]
+    return {name:{**profile,"length_scale":min(2.0,max(0.5,profile.get("length_scale",1.0)*factor))} for name,profile in profiles.items()}
+
 def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None,whisper_model=None,piper='piper',lipsync_config=None,manage_resources=False,character_references=None,quality_mode="balanced",experimental_lip_repair=None):
     if quality_mode not in ("fast","balanced","cinema"):raise ValueError("Unknown quality mode")
     for scene in plan["scenes"]:
@@ -129,10 +134,15 @@ def produce(plan,folder,review_model,reference=None,memory_path=None,voices=None
         if verdict["accepted"]:environment.remember(scene,clip)
         memory.record(scope(scene),review_model,scene,verdict)
         return verdict
+    repair_attempts={}
     def repair(scene,work,clip,verdict):
         if verdict.get("failure_kind") not in ("audio","speech") or not scene.get("dialogue"):
             return None
-        timeline=build_dialogue(scene["dialogue"],profiles,work/"fresh_voice",piper=piper)
+        index=scene["shot_index"]
+        attempt=repair_attempts.get(index,0)
+        repair_attempts[index]=attempt+1
+        settings=repair_voice_profiles(profiles,attempt) if verdict.get("failure_kind")=="speech" else profiles
+        timeline=build_dialogue(scene["dialogue"],settings,work/"fresh_voice",piper=piper)
         seconds=duration(clip)
         if timeline["duration"]>seconds:
             return None
