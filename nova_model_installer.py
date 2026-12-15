@@ -110,7 +110,7 @@ def install_resumable(root,asset,opener=urlopen,progress=None):
                         raise ValueError("Invalid resume range")
                 elif status==200:
                     offset=0
-                    if shutil.disk_usage(dest.parent).free<size+64*1024*1024:raise OSError("Insufficient disk space")
+                    if shutil.disk_usage(dest.parent).free+(part.stat().st_size if part.exists() else 0)<size+64*1024*1024:raise OSError("Insufficient disk space")
                 else:raise ValueError("Unexpected download status")
                 with part.open("ab" if offset else "wb") as out:
                     count=offset
