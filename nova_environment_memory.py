@@ -6,6 +6,7 @@ class EnvironmentMemory:
         self.root=Path(root)
         self.extract=extract
         self.frames={}
+        self.anchors={}
     def remember(self,scene,clip):
         group=scene.get("scene_group")
         if group is None:return
@@ -15,5 +16,12 @@ class EnvironmentMemory:
         if key in self.frames:path=self.frames[key]
         self.extract(clip,path)
         self.frames[key]=path
+        if key not in self.anchors:
+            from shutil import copyfile
+            anchor=self.root/f"anchor_{len(self.anchors)}.png"
+            copyfile(path,anchor)
+            self.anchors[key]=anchor
+    def anchor(self,scene):
+        return self.anchors.get((scene.get("scene_group"),scene.get("speaker")))
     def reference(self,scene):
         return self.frames.get((scene.get("scene_group"),scene.get("speaker")))
