@@ -11,7 +11,7 @@ class HardwareMemoryTest(unittest.TestCase):
             m=HardwareMemory(path)
             for outcome,seconds in [("failed",9),("rendered",3),("rendered",5)]:
                 m.record("gpu-a","wan",dict(width=640,height=384,seconds=seconds,outcome=outcome,gpu={}))
-            self.assertEqual(HardwareMemory(path).profiles("gpu-a","wan"),[dict(width=640,height=384,attempts=3,rendered=2,mean_seconds=4)])
+            self.assertEqual(HardwareMemory(path).profiles("gpu-a","wan"),[dict(width=640,height=384,attempts=3,rendered=2,mean_seconds=4,oom_attempts=0)])
             self.assertEqual(m.profiles("gpu-b","wan"),[])
             self.assertEqual(m.profiles("gpu-a","other"),[])
     def test_fallback_observation(self):
@@ -22,5 +22,5 @@ class HardwareMemoryTest(unittest.TestCase):
         with patch("nova_gpu_telemetry.detect",return_value=[]):
             result=render_with_fallback(render,devices=[{"free_mib":25000}],observe=events.append)
         self.assertEqual(result,"clip")
-        self.assertEqual([(e["width"],e["outcome"]) for e in events],[(960,"failed"),(640,"rendered")])
+        self.assertEqual([(e["width"],e["outcome"]) for e in events],[(960,"oom"),(640,"rendered")])
         self.assertTrue(all(e["seconds"]>=0 for e in events))
