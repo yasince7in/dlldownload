@@ -67,3 +67,13 @@ class LocalEngineTest(unittest.TestCase):
                 ensure(root,python,timeout=0,probe=lambda:False,spawn=Mock(return_value=process))
             process.kill.assert_called_once()
             self.assertEqual(process.wait.call_count,2)
+
+    def test_readiness_schema(self):
+        import io
+        from nova_local_engine import ready
+        for payload, expected in [(b'{"system":{},"devices":[]}',True),
+                                  (b'{"system":null,"devices":null}',False),
+                                  (b'{"system":{},"devices":{}}',False),
+                                  (b'invalid',False)]:
+            with self.subTest(payload=payload):
+                self.assertEqual(ready(opener=lambda *a, **k:io.BytesIO(payload)),expected)
