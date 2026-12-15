@@ -18,6 +18,15 @@ def prefer_candidate(original,candidate,minimum_gain=0.15):
         raise ValueError("Invalid minimum gain")
     if not candidate.get("accepted") or not original.get("accepted"):
         return False
+    original_speech=original.get("speech") or {}
+    candidate_speech=candidate.get("speech") or {}
+    if original_speech:
+        if not candidate_speech.get("accepted"):
+            return False
+        before=original_speech.get("word_error_rate")
+        after=candidate_speech.get("word_error_rate")
+        if not all(isinstance(x,(int,float)) and math.isfinite(x) and x>=0 for x in (before,after)) or after>before:
+            return False
     a=score(original.get("av_alignment",{}))
     b=score(candidate.get("av_alignment",{}))
     return a is not None and b is not None and b-a>=minimum_gain
