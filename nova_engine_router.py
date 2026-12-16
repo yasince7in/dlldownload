@@ -1,15 +1,15 @@
 import shutil,secrets
 from pathlib import Path
 
+from nova_studio_modes import select_mode
+
 def route(scene,available):
     kind=scene.get("kind","cinematic")
-    if kind=="fire_asset":
-        if scene.get("dialogue"):raise ValueError("Fire asset cannot speak")
-        if not available.get("blender_fire"):raise RuntimeError("Blender fire engine unavailable")
-        return "blender_fire"
-    if kind!="cinematic":raise ValueError("Unsupported scene kind")
-    if not available.get("wan"):raise RuntimeError("Wan video engine unavailable")
-    return "wan"
+    if kind=="fire_asset" and scene.get("dialogue"):
+        raise ValueError("Fire asset cannot speak")
+    if kind not in ("cinematic","fire_asset"):
+        raise ValueError("Unsupported scene kind")
+    return select_mode("cinema" if kind=="cinematic" else kind,available)
 
 def generator(engine,reference=None,blender="blender",width=640,height=384,auto_quality=False,character_references=None,environment_memory=None,quality_mode="balanced",release=None):
     from nova_wan_generate import graph,compatible_graph
