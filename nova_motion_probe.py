@@ -33,7 +33,19 @@ def analyze(video, models, output):
                 ts = max(last+1, round(len(rows)*1000/fps))
                 last = ts
                 img = mp.Image(image_format=mp.ImageFormat.SRGB,data=cv2.cvtColor(frame,cv2.COLOR_BGR2RGB))
-                rows.append({"ms":ts,"face":points(face.detect_for_video(img,ts).face_landmarks),"pose":points(pose.detect_for_video(img,ts).pose_landmarks),"hands":points(hand.detect_for_video(img,ts).hand_landmarks)})
+                face_result = face.detect_for_video(img, ts)
+                pose_result = pose.detect_for_video(img, ts)
+                hand_result = hand.detect_for_video(img, ts)
+                rows.append({
+                    "ms": ts,
+                    "face": points(face_result.face_landmarks),
+                    "pose": points(pose_result.pose_landmarks),
+                    "pose_visibility": [[p.visibility for p in group] for group in pose_result.pose_landmarks],
+                    "pose_presence": [[p.presence for p in group] for group in pose_result.pose_landmarks],
+                    "hands": points(hand_result.hand_landmarks),
+                    "handedness": [[{"label": c.category_name, "score": c.score} for c in group]
+                                   for group in hand_result.handedness],
+                })
     finally:
         cap.release()
     if not rows: raise RuntimeError("No decoded frames")
